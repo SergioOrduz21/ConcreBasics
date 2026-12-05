@@ -53,6 +53,8 @@ def water_table_view(table, has_added_air):
     """Copy of a water table with two-level headers for display."""
     label = "Concreto con aire" if has_added_air else "Concreto sin aire"
     view = table.copy()
+    first = view.columns[0]
+    view[first] = view[first].apply(lambda r: format_interval(r) if isinstance(r, pd.Interval) else r)
     view.columns = pd.MultiIndex.from_tuples(
         [(label, "Asentamiento (cm)")]
         + [("Tamaño Máximo Nominal", f"{sieve} mm") for sieve in table.columns[1:]]
