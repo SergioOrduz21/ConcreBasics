@@ -1,43 +1,48 @@
-# ConcreBasics
-Aplicación en Python para el diseño, cálculo y dosificación de mezclas de concreto siguiendo los lineamientos del método ACI (American Concrete Institute).
-# Diseño de Mezclas de Concreto - Método ACI
+# 🏗️ ConcreBasics
 
-Una herramienta desarrollada en Python para automatizar y facilitar el diseño de mezclas de concreto normal (peso normal) utilizando el método basado en la práctica estándar del comité 211 del ACI (ACI 211.1). Esta aplicación permite a ingenieros civiles, estudiantes y profesionales de la construcción calcular rápidamente las proporciones óptimas de cemento, agua y agregados (fino y grueso) requeridas para una resistencia de diseño específica.
+**Diseño de mezclas de concreto de peso normal por el método ACI 211.1**, en una app web hecha con Python y Streamlit.
 
-## Características Principales
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B?logo=streamlit&logoColor=white)
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
 
-*   **Cálculo Automatizado:** Determina las cantidades de material (kg/m³) basándose en la resistencia a la compresión deseada ($f'_c$), el tamaño máximo del agregado y el revenimiento (asentamiento).
-*   **Ajuste por Humedad:** Permite ingresar los porcentajes de humedad natural y absorción de los agregados para corregir la cantidad de agua de mezclado.
-*   **Fácil de Usar:** Interfaz clara para la entrada de parámetros de los materiales (módulo de finura, peso específico, masa unitaria compactada).
-*   **Resultados Detallados:** Presenta un resumen claro con las proporciones finales de dosificación (en peso y/o volumen).
+ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica estándar del comité 211 del ACI. A partir de los ensayos de laboratorio de los agregados calcula, paso a paso, las cantidades de cemento, agua, agregado grueso y agregado fino por metro cúbico, y las corrige por humedad y absorción.
 
-## Requisitos Previos
+![Datos iniciales](docs/captura-datos.png)
 
-*   Python 3.8 o superior.
-*   Dependencias adicionales *(modificar según las librerías que uses, ej. numpy, pandas, tkinter o PyQt si tiene interfaz gráfica)*.
+## Características
+
+- **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
+- **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica y el TMN calculado automáticamente.
+- **Resistencia en MPa, kg/cm² o PSI.**
+- **Corrección por humedad y absorción** de ambos agregados, con la dosificación final lista para obra.
+- **Datos de ejemplo** con un clic para ver la app funcionando de inmediato.
+- **Exportación** de la tabla de dosificación a CSV (abre directo en Excel).
+- **Lógica separada de la interfaz:** todo el cálculo vive en `core/`, probado con pytest y reutilizable desde cualquier framework o script.
+
+| Granulometría y TMN | Dosificación final |
+| --- | --- |
+| ![Granulometría](docs/captura-granulometria.png) | ![Resultados](docs/captura-resultados.png) |
 
 ## Instalación
 
-1.  Clona este repositorio en tu máquina local:
-    ```bash
-    git clone https://github.com/tu-usuario/nombre-del-repo.git
-    ```
-2.  Navega al directorio del proyecto:
-    ```bash
-    cd nombre-del-repo
-    ```
-3.  Instala las dependencias necesarias:
-    ```bash
-    pip install -r requirements.txt
-    ```
+Requiere Python 3.10 o superior.
+
+```bash
+git clone https://github.com/SergioOrduz21/ConcreBasics.git
+cd ConcreBasics
+python -m venv .venv
+# Windows: .venv\Scripts\activate    ·    Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
 ## Uso
-
-Ejecuta la interfaz web (Streamlit). Sigue las instrucciones en pantalla para ingresar las propiedades de los materiales y obtener el diseño de mezcla.
 
 ```bash
 streamlit run app.py
 ```
+
+Se abre en `http://localhost:8501`. Si solo quieres explorar, pulsa **Cargar datos de ejemplo** en la barra lateral.
 
 ## Estructura del proyecto
 
@@ -45,6 +50,7 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 
 ```
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
+.streamlit/         Tema y configuración de Streamlit
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
@@ -56,11 +62,13 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   summary.py        Tabla resumen y exportación CSV
   presentation.py   Tablas formateadas para mostrar (pandas)
   plots.py          Curva granulométrica (devuelve una figura de matplotlib)
+  examples.py       Datos de ejemplo para precargar el formulario
   mix_design.py     Orquestador: entradas -> diseño completo en una llamada
 tests/              Pruebas de la lógica (pytest)
+docs/               Capturas de pantalla
 ```
 
-Para usar la lógica desde otro framework o un script:
+La app usa el mismo orquestador `design_mix` que puedes llamar desde un script:
 
 ```python
 from core.mix_design import MixDesignInputs, design_mix
@@ -82,10 +90,14 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
+## Aviso
+
+Los resultados son una guía de diseño basada en las tablas del ACI 211.1. Toda dosificación debe validarse con mezclas de prueba en laboratorio antes de usarse en obra.
+
 ## Contribución
 
-Las contribuciones son bienvenidas. Si deseas mejorar la precisión de los cálculos, agregar soporte para aditivos, o mejorar la interfaz, por favor haz un *fork* del repositorio, crea una rama con tu nueva función y envía un *Pull Request*.
+Las contribuciones son bienvenidas: haz un *fork*, crea una rama con tu cambio y abre un *Pull Request*. Para reportar un error, abre un [issue](https://github.com/SergioOrduz21/ConcreBasics/issues).
 
 ## Licencia
 
-Este proyecto está bajo la Licencia MIT. Consulta el archivo `LICENSE` para más detalles.
+Distribuido bajo la licencia MIT. Consulta [LICENSE](LICENSE).
