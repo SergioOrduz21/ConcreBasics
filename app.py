@@ -164,9 +164,9 @@ def step_nav(previous=None, following=None, key=""):
 
 with tab_Materials, style.section(1, "Datos iniciales", "Propiedades de laboratorio de los agregados y del cemento."):
 
-    col_gravel, col_sand = st.columns(2)
+    col_Gravel, col_Sand = st.columns(2)
 
-    with col_gravel:
+    with col_Gravel:
         st.subheader("Agregado grueso")
         st.number_input("Peso seco (g) · INV-E-223", min_value=0.0, step=1.0, key="gravel_dry")
         st.number_input("Peso húmedo (g) · INV-E-223", min_value=0.0, step=1.0, key="gravel_wet")
@@ -174,7 +174,7 @@ with tab_Materials, style.section(1, "Datos iniciales", "Propiedades de laborato
         st.number_input("MUC, masa unitaria compacta (kg/m³)", min_value=0.0, step=10.0, key="gravel_muc")
         st.number_input("Densidad aparente, dg (kg/m³)", min_value=0.0, step=10.0, key="gravel_dg")
 
-    with col_sand:
+    with col_Sand:
         st.subheader("Agregado fino")
         st.number_input("Peso seco (g) · INV-E-222", min_value=0.0, step=1.0, key="sand_dry")
         st.number_input("Peso húmedo (g) · INV-E-222", min_value=0.0, step=1.0, key="sand_wet")
@@ -243,16 +243,16 @@ with tab_Gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir 
 
     if tmn_Mode == TMN_MODE_GRADATION:
         use_Example = st.session_state.use_example_tables
-        col_gravel, col_sand = st.columns(2)
+        col_Gravel, col_Sand = st.columns(2)
 
-        with col_gravel:
+        with col_Gravel:
             gravel_Percentages_Table = show_gradation(
                 "Granulometría Agregado Grueso", "Masa inicial seca gravas (g)", "gravel_initial_mass",
                 examples.example_gravel_table() if use_Example else gradation.empty_gravel_table(),
                 "gravel_editor",
             )
 
-        with col_sand:
+        with col_Sand:
             show_gradation(
                 "Granulometría Agregado Fino", "Masa inicial seca finos (g)", "sand_initial_mass",
                 examples.example_sand_table() if use_Example else gradation.empty_sand_table(),
@@ -637,12 +637,12 @@ def show_budget(result):
     with style.section(13, "Presupuesto de materiales",
                        "Costo por m³ y total de la obra con los precios de tu zona."):
         state = st.session_state
-        col_cement, col_sand, col_gravel, col_water = st.columns(4)
-        col_cement.number_input(f"Cemento ($ por bulto de {state.field_bag:g} kg)", min_value=0.0, step=500.0,
+        col_price_cement, col_price_sand, col_price_gravel, col_price_water = st.columns(4)
+        col_price_cement.number_input(f"Cemento ($ por bulto de {state.field_bag:g} kg)", min_value=0.0, step=500.0,
                                 key="price_cement_bag")
-        col_sand.number_input("Arena ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_sand_m3")
-        col_gravel.number_input("Grava ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_gravel_m3")
-        col_water.number_input("Agua ($ por m³)", min_value=0.0, step=500.0, key="price_water_m3")
+        col_price_sand.number_input("Arena ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_sand_m3")
+        col_price_gravel.number_input("Grava ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_gravel_m3")
+        col_price_water.number_input("Agua ($ por m³)", min_value=0.0, step=500.0, key="price_water_m3")
 
         with st.expander("Masas unitarias sueltas y moneda"):
             col_ls, col_lg, col_cur = st.columns(3)
