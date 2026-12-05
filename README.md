@@ -13,6 +13,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 
 ## Características
 
+- **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
 - **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica y el TMN calculado automáticamente.
 - **Resistencia en MPa, kg/cm² o PSI.**
