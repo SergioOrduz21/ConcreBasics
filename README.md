@@ -2,6 +2,7 @@
 
 **Diseño de mezclas de concreto de peso normal por el método ACI 211.1**, en una app web hecha con Python y Streamlit.
 
+[![Pruebas](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml/badge.svg)](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B?logo=streamlit&logoColor=white)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
@@ -90,6 +91,19 @@ print(resultado.summary)
 pip install -r requirements-dev.txt
 pytest
 ```
+
+Incluye pruebas de la lógica (`tests/test_core.py`) y pruebas de humo de la interfaz con `streamlit.testing` (`tests/test_app.py`). GitHub Actions las corre en cada *push* a `main` y en cada *Pull Request*, con Python 3.10, 3.12 y 3.13.
+
+## Publicación en Streamlit Community Cloud
+
+El repositorio ya está listo para publicarse tal cual (`requirements.txt` y `.streamlit/config.toml` en la raíz):
+
+1. Entra a [share.streamlit.io](https://share.streamlit.io) con tu cuenta de GitHub.
+2. **Create app** → **Deploy a public app from GitHub**.
+3. Repositorio `SergioOrduz21/ConcreBasics`, rama `main`, archivo principal `app.py`.
+4. En **Advanced settings** elige Python 3.12 y pulsa **Deploy**.
+
+Cada *push* a `main` vuelve a publicar la app automáticamente.
 
 ## Aviso
 

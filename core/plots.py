@@ -1,6 +1,6 @@
 """Gráficas (matplotlib). Devuelven una Figure; cada UI decide cómo mostrarla."""
 
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 
 from .gradation import curve_data
 
@@ -14,7 +14,10 @@ MUTED_COLOR = "#828282"
 def gradation_curve(percentages_table):
     """Curva granulométrica en escala semilogarítmica."""
     data = curve_data(percentages_table)
-    fig, ax = plt.subplots(figsize=(8, 4.6))
+    # Figure directa (sin pyplot): no queda en el estado global de matplotlib, así que
+    # no se acumulan figuras en memoria en un servidor con muchas sesiones.
+    fig = Figure(figsize=(8, 4.6))
+    ax = fig.subplots()
     fig.patch.set_facecolor("white")
 
     ax.semilogx(
