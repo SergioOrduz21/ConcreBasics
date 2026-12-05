@@ -57,3 +57,9 @@ def test_cylinder_tab_evaluates_breaks():
     assert at.number_input(key="cyl_fc").value == 28.0
     assert not at.exception
     assert any("Ingresa la carga de rotura" in i.value for i in at.info)
+
+
+def test_example_data_offers_pdf_report():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))
