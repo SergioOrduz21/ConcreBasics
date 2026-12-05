@@ -12,6 +12,7 @@ import streamlit as st
 
 from core import __version__, cement, examples, gradation, presentation, water
 from core.air import air_column, get_air_content
+from core.budget import DEFAULT_GRAVEL_LOOSE_DENSITY, DEFAULT_SAND_LOOSE_DENSITY, Prices, budget_from_result
 from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
@@ -621,6 +622,70 @@ def show_results(result):
                    "arena o la grava cambia en obra, vuelve a medirla y actualiza los datos de laboratorio.")
 
 
+# Precios de referencia editables (pesos colombianos, diciembre 2026); el usuario los ajusta a su zona.
+BUDGET_DEFAULTS = {
+    "price_cement_bag": 33000.0, "price_sand_m3": 90000.0, "price_gravel_m3": 100000.0,
+    "price_water_m3": 6000.0, "price_currency": "$",
+    "sand_loose_density": DEFAULT_SAND_LOOSE_DENSITY, "gravel_loose_density": DEFAULT_GRAVEL_LOOSE_DENSITY,
+}
+for budget_Key, budget_Default in BUDGET_DEFAULTS.items():
+    st.session_state.setdefault(budget_Key, budget_Default)
+
+
+def show_budget(result):
+    """Sección 12: costo de materiales por m³ y para el volumen de la obra (core.budget)."""
+    with style.section(12, "Presupuesto de materiales",
+                       "Costo por m³ y total de la obra con los precios de tu zona."):
+        state = st.session_state
+        col_Cement, col_Sand, col_Gravel, col_Water = st.columns(4)
+        col_Cement.number_input(f"Cemento ($ por bulto de {state.field_bag:g} kg)", min_value=0.0, step=500.0,
+                                key="price_cement_bag")
+        col_Sand.number_input("Arena ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_sand_m3")
+        col_Gravel.number_input("Grava ($ por m³ suelto)", min_value=0.0, step=1000.0, key="price_gravel_m3")
+        col_Water.number_input("Agua ($ por m³)", min_value=0.0, step=500.0, key="price_water_m3")
+
+        with st.expander("Masas unitarias sueltas y moneda"):
+            col_Ls, col_Lg, col_Cur = st.columns(3)
+            col_Ls.number_input("Arena suelta (kg/m³)", min_value=1.0, step=10.0, key="sand_loose_density",
+                                help="Para pasar los kg de arena húmeda a m³ de volqueta. Típico: 1400 a 1600.")
+            col_Lg.number_input("Grava suelta (kg/m³)", min_value=1.0, step=10.0, key="gravel_loose_density",
+                                help="Típico: 1350 a 1550 kg/m³.")
+            col_Cur.text_input("Símbolo de moneda", max_chars=4, key="price_currency")
+
+        prices = Prices(state.price_cement_bag, state.price_sand_m3, state.price_gravel_m3, state.price_water_m3,
+                        state.field_bag, state.sand_loose_density, state.gravel_loose_density)
+        budget = budget_from_result(result, prices, state.field_volume, state.field_waste)
+        cur = state.price_currency
+
+        col_M3, col_Total = st.columns(2)
+        with col_M3:
+            style.readout("Costo de materiales por m³", f"{cur} {budget.cost_per_m3:,.0f}", accent=True)
+        with col_Total:
+            style.readout(f"Total para {budget.volume_m3:g} m³ (+{budget.waste_pct:g} %)",
+                          f"{cur} {budget.total_cost:,.0f}")
+
+        rows = [{
+            "Material": line.material,
+            "Cantidad por m³": line.quantity_per_m3,
+            "Unidad": line.unit,
+            f"Precio unitario ({cur})": line.unit_price,
+            f"Costo por m³ ({cur})": line.cost_per_m3,
+            "Cantidad total": line.total_quantity,
+            f"Costo total ({cur})": line.total_cost,
+            "% del costo": budget.share(line.material) * 100,
+        } for line in budget.lines]
+        st.dataframe(rows, hide_index=True, width="stretch", column_config={
+            "Cantidad por m³": st.column_config.NumberColumn(format="%.3f"),
+            "Cantidad total": st.column_config.NumberColumn(format="%.2f"),
+            f"Precio unitario ({cur})": st.column_config.NumberColumn(format="localized"),
+            f"Costo por m³ ({cur})": st.column_config.NumberColumn(format="localized"),
+            f"Costo total ({cur})": st.column_config.NumberColumn(format="localized"),
+            "% del costo": st.column_config.ProgressColumn(format="%.0f %%", min_value=0, max_value=100),
+        })
+        st.caption("Solo materiales: no incluye mano de obra, equipo, transporte ni aditivos. El volumen y el "
+                   "desperdicio son los de Cantidades para obra. Los precios iniciales son de referencia.")
+
+
 def show_pending():
     """Qué falta para completar el diseño, con atajos a cada pestaña."""
     with style.section(7, "Resultados", "La dosificación aparece aquí cuando el diseño está completo."):
@@ -642,6 +707,7 @@ def show_pending():
 with tab_Results:
     if result is not None:
         show_results(result)
+        show_budget(result)
     else:
         show_pending()
     step_nav(previous=TAB_DESIGN, key="results")
