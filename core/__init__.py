@@ -24,4 +24,4 @@ Módulos:
     persistence   Guardar y cargar un diseño como JSON.
 """
 
-__version__ = "2.5.0"
+__version__ = "2.6.0"
