@@ -15,7 +15,8 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 
 - **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
-- **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica y el TMN calculado automáticamente.
+- **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica interactiva (zoom y valores por tamiz) y el TMN calculado automáticamente.
+- **Guardar y cargar diseños** en un archivo JSON desde la barra lateral, para retomarlos después o compartirlos.
 - **Resistencia en MPa, kg/cm² o PSI.**
 - **Corrección por humedad y absorción** de ambos agregados, con la dosificación final lista para obra.
 - **Cantidades para obra:** proporción en peso 1 : x : y, bultos de cemento (50, 42.5 o 25 kg), cantidades para el volumen a vaciar con desperdicio, y lo que lleva cada bulto en la mezcladora.
@@ -56,6 +57,7 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
 .streamlit/         Tema de Streamlit (colores, fuentes, esquinas)
 ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
+ui/charts.py        Gráficas interactivas (Altair) para la pantalla
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
@@ -70,6 +72,7 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   examples.py       Datos de ejemplo para precargar el formulario
   field.py          Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen
   report.py         Informe del diseño en PDF (fpdf2, sin interfaz)
+  persistence.py    Guardar / cargar un diseño como JSON
   mix_design.py     Orquestador: entradas -> diseño completo en una llamada
 tests/              Pruebas de la lógica (pytest)
 docs/               Capturas de pantalla
