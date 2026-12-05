@@ -4,7 +4,7 @@ Son valores razonables para un concreto convencional (no corresponden a un
 ensayo real). Cualquier interfaz puede usarlos para precargar el formulario.
 """
 
-from .gradation import RETAINED_COLUMN, empty_gravel_table, empty_sand_table
+from .gradation import empty_gravel_table, empty_sand_table, fill_retained
 from .moisture import LabSample
 
 # Propiedades de los agregados y del cemento
@@ -27,23 +27,16 @@ EXAMPLE_DESIGN = {
 }
 
 # Pesos retenidos (g) por tamiz
-_EXAMPLE_GRAVEL_RETAINED = {'3/4"': 80.0, '1/2"': 300.0, '3/8"': 320.0, "No. 4": 250.0, "Fondo": 50.0}
-_EXAMPLE_SAND_RETAINED = {
+EXAMPLE_GRAVEL_RETAINED = {'3/4"': 80.0, '1/2"': 300.0, '3/8"': 320.0, "No. 4": 250.0, "Fondo": 50.0}
+EXAMPLE_SAND_RETAINED = {
     "No. 4": 20.0, "No. 8": 70.0, "No. 16": 90.0, "No. 30": 110.0,
     "No. 50": 120.0, "No. 100": 60.0, "No. 200": 20.0, "Fondo": 10.0,
 }
 
 
-def _fill(table, retained):
-    table = table.copy()
-    for sieve, grams in retained.items():
-        table.loc[table["Tamiz"] == sieve, RETAINED_COLUMN] = grams
-    return table
-
-
 def example_gravel_table():
-    return _fill(empty_gravel_table(), _EXAMPLE_GRAVEL_RETAINED)
+    return fill_retained(empty_gravel_table(), EXAMPLE_GRAVEL_RETAINED)
 
 
 def example_sand_table():
-    return _fill(empty_sand_table(), _EXAMPLE_SAND_RETAINED)
+    return fill_retained(empty_sand_table(), EXAMPLE_SAND_RETAINED)
