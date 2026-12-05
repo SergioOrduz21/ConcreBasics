@@ -16,6 +16,7 @@ from typing import Optional
 
 import pandas as pd
 
+from . import admixtures as adm
 from . import aggregates, cement, moisture, summary, water
 from .air import air_column, get_air_content
 from .moisture import LabSample, MoistureCorrection
@@ -48,6 +49,8 @@ class MixDesignInputs:
     sand_df: float = 0.0
     gravel_sample: LabSample = field(default_factory=lambda: LabSample(0.0, 0.0, 0.0))
     sand_sample: LabSample = field(default_factory=lambda: LabSample(0.0, 0.0, 0.0))
+    # Aditivos y adiciones (opcional; por defecto ninguno)
+    admixtures: adm.AdmixtureInputs = field(default_factory=adm.AdmixtureInputs)
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,14 @@ class MixDesignResult:
     correction: MoistureCorrection
     summary: pd.DataFrame
     warnings: tuple = ()
+    # Aditivos y adiciones (cero si no se usan). cement_weight es solo el cemento Portland.
+    table_water_content: float = 0.0     # agua antes de la reducción por aditivo
+    cementitious_weight: float = 0.0     # cemento + adición
+    addition_weight: float = 0.0
+    addition_vol: float = 0.0
+    admixture_weight: float = 0.0
+    admixture_vol: float = 0.0
+    admixtures: adm.AdmixtureInputs = field(default_factory=adm.AdmixtureInputs)
 
 
 def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
@@ -86,6 +97,12 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
             raise MixDesignError("No hay dato de agua para ese asentamiento y TMN (fuera del rango de la tabla).")
     else:
         water_content = i.water_content
+    try:
+        adm.validate(i.admixtures)
+    except ValueError as error:
+        raise MixDesignError(str(error)) from error
+    table_water = water_content
+    water_content = adm.reduced_water(water_content, i.admixtures)
     water_vol = water.water_volume(water_content)
 
     # Relación a/c y cemento
@@ -94,8 +111,11 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
         raise MixDesignError("La resistencia está fuera del rango de la tabla, no se puede obtener la relación a/c.")
     if i.cement_density <= 0:
         raise MixDesignError("La densidad del cemento debe ser mayor que cero.")
-    cement_weight = cement.cement_weight(water_content, wc)
+    cementitious = cement.cement_weight(water_content, wc)
+    cement_weight, addition_weight, admixture_weight = adm.split_cementitious(cementitious, i.admixtures)
     cement_vol = cement.cement_volume(cement_weight, i.cement_density)
+    addition_vol = addition_weight / i.admixtures.addition_density if addition_weight else 0.0
+    admixture_vol = admixture_weight / i.admixtures.admixture_density if admixture_weight else 0.0
 
     # Agregado grueso
     coarse_factor = aggregates.get_coarse_aggregate_factor(i.tmn_mm, i.sand_mf)
@@ -108,7 +128,8 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
     gravel_weight = aggregates.coarse_aggregate_weight(gravel_vol, i.gravel_dg)
 
     # Agregado fino
-    sand_vol = aggregates.fine_aggregate_volume(cement_vol, water_vol, gravel_vol, air.volume)
+    sand_vol = aggregates.fine_aggregate_volume(cement_vol + addition_vol + admixture_vol, water_vol, gravel_vol,
+                                                air.volume)
     sand_weight = aggregates.fine_aggregate_weight(sand_vol, i.sand_df)
 
     # Corrección por humedad
@@ -133,6 +154,13 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
         air.volume,
         correction,
     )
+    extra_rows = []
+    if addition_weight:
+        extra_rows.append(("Adición: " + i.admixtures.addition_name, addition_weight, addition_vol))
+    if admixture_weight:
+        extra_rows.append(("Aditivo químico", admixture_weight, admixture_vol))
+    if extra_rows:
+        mix_summary = summary.add_extra_materials(mix_summary, extra_rows)
 
     return MixDesignResult(
         air_percentage=air.percentage,
@@ -151,4 +179,11 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
         correction=correction,
         summary=mix_summary,
         warnings=tuple(warnings),
+        table_water_content=table_water,
+        cementitious_weight=cementitious,
+        addition_weight=addition_weight,
+        addition_vol=addition_vol,
+        admixture_weight=admixture_weight,
+        admixture_vol=admixture_vol,
+        admixtures=i.admixtures,
     )

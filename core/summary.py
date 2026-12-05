@@ -54,6 +54,19 @@ def build_mix_summary(
     return pd.DataFrame(materials)
 
 
+def add_extra_materials(mix_table, rows):
+    """Agrega filas (material, peso kg/m³, volumen m³/m³) antes del agua: adiciones y aditivos."""
+    extra = pd.DataFrame([{
+        "Material": name,
+        "Peso de diseño (kg/m³)": weight,
+        "Corrección de peso (kg/m³)": 0.0,
+        "Peso final (kg/m³)": weight,
+        "Volumen (m³/m³)": volume,
+    } for name, weight, volume in rows])
+    water_at = int(mix_table.index[mix_table["Material"] == "Agua"][0])
+    return pd.concat([mix_table.iloc[:water_at], extra, mix_table.iloc[water_at:]], ignore_index=True)
+
+
 def summary_to_csv(mix_table):
     """CSV en bytes (UTF-8 con BOM, abre bien en Excel)."""
     return mix_table.to_csv(index=False).encode("utf-8-sig")
