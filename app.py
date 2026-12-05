@@ -6,10 +6,13 @@ visualización. Todos los cálculos y tablas viven en el paquete ``core``
 reescribiendo únicamente este archivo.
 """
 
+import math
+
 import streamlit as st
 
 from core import __version__, cement, examples, gradation, presentation, water
 from core.air import air_column, get_air_content
+from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
 from core.plots import gradation_curve
@@ -66,6 +69,9 @@ FORM_DEFAULTS = {
     "exposure_level": EXPOSURE_LEVELS[0],
     "water_mode": WATER_MODE_AUTO,
     "manual_water": 180.0,
+    "field_volume": 1.0,
+    "field_waste": 5.0,
+    "field_bag": BAG_SIZES_KG[0],
 }
 
 FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
@@ -577,6 +583,43 @@ def show_results(result):
             mime="text/csv"
         )
 
+    # ---------- CANTIDADES PARA OBRA - FIELD QUANTITIES (core.field) ----------
+
+    with style.section(11, "Cantidades para obra",
+                       "Proporción en peso, bultos de cemento y lo que hay que pedir para el volumen a vaciar."):
+
+        col_Volume, col_Waste, col_Bag = st.columns(3)
+        col_Volume.number_input("Volumen de concreto (m³)", min_value=0.0, step=0.5, format="%.2f",
+                                key="field_volume")
+        col_Waste.number_input("Desperdicio (%)", min_value=0.0, max_value=50.0, step=1.0, format="%.1f",
+                               key="field_waste", help="Pérdidas típicas en obra: 3 a 10 %.")
+        col_Bag.selectbox("Bulto de cemento", BAG_SIZES_KG, format_func=lambda kg: f"{kg:g} kg", key="field_bag")
+
+        batch = field_batch_from_result(result, state.field_volume, state.field_waste, state.field_bag)
+
+        style.readout("Proporción en peso  cemento : arena : grava", batch.proportion_text(), accent=True,
+                      note=(f"Agua / cemento = {batch.water_cement:.2f} (con el agua corregida) · "
+                            f"{batch.bags_per_m3:.2f} bultos de {batch.bag_kg:g} kg por m³"))
+
+        total_Volume = batch.volume_m3 * (1 + batch.waste_pct / 100)
+        st.subheader(f"Para {batch.volume_m3:g} m³ (+{batch.waste_pct:g} % de desperdicio = {total_Volume:.2f} m³)")
+        style.stat_grid([
+            ("01", "Cemento (bultos)", batch.cement_bags, f"{batch.cement_kg:,.0f} kg", 1),
+            ("02", "Arena húmeda", batch.sand_kg, "kg", 0),
+            ("03", "Grava húmeda", batch.gravel_kg, "kg", 0),
+            ("04", "Agua", batch.water_l, "litros", 0),
+        ])
+        st.caption(f"Pide {math.ceil(batch.cement_bags)} bultos de cemento (redondeado hacia arriba).")
+
+        style.spec_sheet(f"Por cada bulto de {batch.bag_kg:g} kg de cemento", [
+            ("Cemento", batch.bag_kg, "kg", 1),
+            ("Arena húmeda", batch.sand_per_bag_kg, "kg", 1),
+            ("Grava húmeda", batch.gravel_per_bag_kg, "kg", 1),
+            ("Agua", batch.water_per_bag_l, "litros", 1),
+        ], code="OB-01")
+        st.caption("Las cantidades son en peso, con los agregados en su humedad actual. Si la humedad de la "
+                   "arena o la grava cambia en obra, vuelve a medirla y actualiza los datos de laboratorio.")
+
 
 def show_pending():
     """Qué falta para completar el diseño, con atajos a cada pestaña."""
@@ -614,6 +657,8 @@ air_Percentage = result.air_percentage if result else (air.percentage if air els
 water_Value = result.water_content if result else (
     manual_Water if water_Mode == WATER_MODE_MANUAL else water_Interpolated)
 
+field_Batch = (field_batch_from_result(result, bag_kg=st.session_state.field_bag) if result else None)
+
 with live_Summary:
     style.live_summary(
         steps=[
@@ -632,6 +677,8 @@ with live_Summary:
             ("Grava húmeda", _value(result.correction.gravel.wet_weight_mix if result else None, 0, "kg/m³")),
             ("Arena húmeda", _value(result.correction.sand.wet_weight_mix if result else None, 0, "kg/m³")),
             ("Agua corregida", _value(result.correction.corrected_water if result else None, 1, "kg/m³")),
+            ("Proporción", field_Batch.proportion_text() if field_Batch else "—"),
+            ("Bultos por m³", _value(field_Batch.bags_per_m3 if field_Batch else None, 2)),
         ],
     )
 

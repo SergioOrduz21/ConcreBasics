@@ -38,3 +38,12 @@ def test_empty_form_shows_pending_steps_instead_of_stopping():
     # Sin datos ya no se corta la página: la pestaña Resultados lista lo que falta con atajos
     assert sum(b.label == "Ir →" for b in at.button) == 3
     assert any(b.label.startswith("Siguiente:") for b in at.button)
+
+
+def test_example_data_shows_field_quantities():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    assert [n.label for n in at.number_input if n.key == "field_volume"] == ["Volumen de concreto (m³)"]
+    at.number_input(key="field_volume").set_value(3.0).run()
+    assert not at.exception
+    assert any("Pide" in c.value and "bultos" in c.value for c in at.caption)
