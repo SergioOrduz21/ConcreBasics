@@ -37,5 +37,5 @@ def water_volume(water_kg):
 
 
 def slump_cm_to_in(slump_cm):
-    # NOTE: preserved exactly from the original app (multiplies by 2.54).
-    return slump_cm * 2.54
+    """Asentamiento de cm a pulgadas (1 in = 2.54 cm)."""
+    return slump_cm / 2.54

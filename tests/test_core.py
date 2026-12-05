@@ -46,15 +46,22 @@ def test_water_content():
 
 
 def test_water_cement_ratio():
-    table = water_cement_ratio_table("MPa")
+    table = water_cement_ratio_table("kg/cm²")
     assert cement.get_water_cement_ratio(280, False, table) == pytest.approx(0.47)
     assert cement.get_water_cement_ratio(0, False, table) is None
+    mpa = water_cement_ratio_table("MPa")
+    assert list(mpa.iloc[:, 0]) == [17.2, 20.6, 24.0, 27.5, 30.9, 34.3]
+    assert cement.get_water_cement_ratio(27.5, False, mpa) == pytest.approx(0.47)
     assert cement.get_water_cement_ratio(3500, True, water_cement_ratio_table("PSI")) == pytest.approx(0.46)
 
 
 def test_coarse_factor_bilinear():
     assert aggregates.get_coarse_aggregate_factor(19.0, 2.8) == pytest.approx(0.61)
     assert aggregates.get_coarse_aggregate_factor(19.0, 1.0) is None
+
+
+def test_slump_conversion():
+    assert water.slump_cm_to_in(7.62) == pytest.approx(3.0)
 
 
 def test_moisture_correction():
@@ -68,7 +75,7 @@ def test_moisture_correction():
 
 
 BASE = dict(
-    slump_cm=7.5, tmn_mm=19.0, strength=280.0, cement_density=3150.0,
+    slump_cm=7.5, tmn_mm=19.0, strength=280.0, strength_unit="kg/cm²", cement_density=3150.0,
     sand_mf=2.8, gravel_muc=1600, gravel_dg=2650, sand_df=2600,
     gravel_sample=LabSample(1000, 1020, 1030), sand_sample=LabSample(500, 512, 510),
 )

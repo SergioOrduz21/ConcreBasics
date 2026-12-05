@@ -67,7 +67,7 @@ from core.mix_design import MixDesignInputs, design_mix
 from core.moisture import LabSample
 
 resultado = design_mix(MixDesignInputs(
-    slump_cm=7.5, tmn_mm=19.0, strength=280, cement_density=3150,
+    slump_cm=7.5, tmn_mm=19.0, strength=280, strength_unit="kg/cm²", cement_density=3150,
     sand_mf=2.8, gravel_muc=1600, gravel_dg=2650, sand_df=2600,
     gravel_sample=LabSample(dry_weight=1000, wet_weight=1020, sss_weight=1030),
     sand_sample=LabSample(dry_weight=500, wet_weight=512, sss_weight=510),
