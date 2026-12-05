@@ -10,12 +10,12 @@ import math
 
 import streamlit as st
 
-from core import __version__, cement, examples, gradation, presentation, water
+from core import __version__, cement, cylinders, examples, gradation, presentation, water
 from core.air import air_column, get_air_content
 from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
-from core.plots import gradation_curve
+from core.plots import gradation_curve, strength_gain_chart
 from core.summary import CSV_FILE_NAME, summary_to_csv
 from core.tables import (
     AIR_CONTENT_TABLE,
@@ -74,8 +74,8 @@ FORM_DEFAULTS = {
     "field_bag": BAG_SIZES_KG[0],
 }
 
-FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
-TAB_MATERIALS, TAB_GRADATION, TAB_DESIGN, TAB_RESULTS = FLOW_TABS
+FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados", "05 · Cilindros"]
+TAB_MATERIALS, TAB_GRADATION, TAB_DESIGN, TAB_RESULTS, TAB_CYLINDERS = FLOW_TABS
 
 for form_Key, default_Value in FORM_DEFAULTS.items():
     st.session_state.setdefault(form_Key, default_Value)
@@ -143,7 +143,7 @@ with style.hero(
 
 # ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
 
-tab_Materials, tab_Gradation, tab_Design, tab_Results = st.tabs(
+tab_Materials, tab_Gradation, tab_Design, tab_Results, tab_cylinders = st.tabs(
     FLOW_TABS, key="flow_tab", on_change="rerun", width="stretch"
 )
 
@@ -644,7 +644,101 @@ with tab_Results:
         show_results(result)
     else:
         show_pending()
-    step_nav(previous=TAB_DESIGN, key="results")
+    step_nav(previous=TAB_DESIGN, following=TAB_CYLINDERS, key="results")
+
+# ---------- SEGUIMIENTO DE CILINDROS - CYLINDER TRACKING (core.cylinders) ----------
+
+st.session_state.setdefault("cyl_unit", STRENGTH_UNITS[0])
+st.session_state.setdefault("cyl_fc", 0.0)
+st.session_state.setdefault("cyl_version", 0)   # changing it resets the cylinder editor
+
+
+def use_design_fc():
+    st.session_state["cyl_unit"] = st.session_state.strength_unit
+    st.session_state["cyl_fc"] = float(st.session_state.strength)
+
+
+def show_cylinders():
+    """Sección 14: roturas de cilindros a 7, 14 y 28 días frente a f'c."""
+    with style.section(14, "Seguimiento de cilindros",
+                       "Registra las roturas y revisa si la mezcla va camino a alcanzar el f'c."):
+        state = st.session_state
+        col_unit, col_fc, col_use = st.columns([2, 2, 1.4], vertical_alignment="bottom")
+        col_unit.radio("Unidades", STRENGTH_UNITS, horizontal=True, key="cyl_unit")
+        col_fc.number_input(f"f'c especificado ({state.cyl_unit})", min_value=0.0,
+                            step=STRENGTH_STEPS[state.cyl_unit], key="cyl_fc")
+        col_use.button("Usar f'c del diseño", on_click=use_design_fc, disabled=state.strength <= 0,
+                       width="stretch")
+
+        st.subheader("Roturas")
+        st.caption("Una fila por cilindro. Las filas con carga 0 se ignoran; agrega filas para más ensayos.")
+        table = st.data_editor(
+            cylinders.empty_cylinder_table(),
+            num_rows="dynamic",
+            hide_index=True,
+            column_config={
+                cylinders.AGE_COLUMN: st.column_config.NumberColumn(min_value=1, step=1, format="%d"),
+                cylinders.LOAD_COLUMN: st.column_config.NumberColumn(min_value=0.0, format="%.1f"),
+                cylinders.DIAMETER_COLUMN: st.column_config.NumberColumn(min_value=1.0, format="%.1f",
+                                                                          help="150 mm o 100 mm típicos."),
+            },
+            key=f"cyl_editor_{state.cyl_version}",
+        )
+
+        if state.cyl_fc <= 0:
+            st.info("Ingresa el f'c especificado para comparar las roturas.")
+            return
+
+        unit = state.cyl_unit
+        fc_mpa = cylinders.to_mpa(state.cyl_fc, unit)
+        rows = table[[cylinders.AGE_COLUMN, cylinders.LOAD_COLUMN, cylinders.DIAMETER_COLUMN]].fillna(0).itertuples(
+            index=False, name=None)
+        try:
+            results, summary, acceptance = cylinders.evaluate_cylinders(rows, fc_mpa)
+        except ValueError as error:
+            st.warning(str(error))
+            return
+
+        if not results:
+            st.info("Ingresa la carga de rotura de al menos un cilindro.")
+        else:
+            st.dataframe([{
+                "Edad (días)": int(s.age_days),
+                "Cilindros": s.count,
+                f"Promedio ({unit})": cylinders.from_mpa(s.mean_mpa, unit),
+                f"Esperado ({unit})": cylinders.from_mpa(s.expected_mpa, unit),
+                "% de f'c": s.percent_of_fc,
+                "% esperado": cylinders.expected_ratio(s.age_days) * 100,
+                "Estado": "✅ En curva" if s.mean_mpa >= 0.95 * s.expected_mpa else "⚠️ Por debajo",
+            } for s in summary], hide_index=True, width="stretch", column_config={
+                f"Promedio ({unit})": st.column_config.NumberColumn(format="%.1f"),
+                f"Esperado ({unit})": st.column_config.NumberColumn(format="%.1f"),
+                "% de f'c": st.column_config.NumberColumn(format="%.0f %%"),
+                "% esperado": st.column_config.NumberColumn(format="%.0f %%"),
+            })
+
+        if acceptance.evaluated:
+            low_mean = cylinders.from_mpa(acceptance.best_low_mean_mpa, unit)
+            min_single = cylinders.from_mpa(acceptance.min_individual_mpa, unit)
+            limit = cylinders.from_mpa(acceptance.limit_individual_mpa, unit)
+            style.readout(
+                "Aceptación a 28 días", "CUMPLE" if acceptance.ok else "NO CUMPLE", accent=acceptance.ok,
+                note=(f"Promedio de 3 consecutivos (mínimo) {low_mean:.1f} vs f'c {state.cyl_fc:g} "
+                      f"{'✓' if acceptance.mean_ok else '✗'} · Ensayo más bajo {min_single:.1f} vs límite "
+                      f"{limit:.1f} {'✓' if acceptance.individual_ok else '✗'} ({unit})"),
+            )
+        elif results:
+            st.caption("Aún no hay roturas a 28 días: la aceptación se evalúa con ellas.")
+
+        st.pyplot(strength_gain_chart(results, state.cyl_fc, unit))
+        st.caption("Curva esperada: ACI 209R para cemento tipo I con curado húmedo (≈70 % a 7 días y ≈88 % a 14 "
+                   "días). Aceptación según ACI 318 / NSR-10 C.5.6.3.3, tomando cada cilindro de 28 días como un "
+                   "ensayo; si promedias pares de cilindros, ingresa el promedio como una sola fila.")
+
+
+with tab_cylinders:
+    show_cylinders()
+    step_nav(previous=TAB_RESULTS, key="cylinders")
 
 # ---------- RESUMEN EN VIVO - LIVE SUMMARY (barra lateral) ----------
 
