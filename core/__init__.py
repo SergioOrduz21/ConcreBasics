@@ -19,6 +19,7 @@ Módulos:
     plots         Curva granulométrica (matplotlib, sin UI).
     mix_design    Orquestador: entradas -> resultado completo.
     examples      Datos de ejemplo para precargar el formulario.
+    field         Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen.
 """
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"

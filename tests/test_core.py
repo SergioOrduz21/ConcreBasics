@@ -123,3 +123,47 @@ def test_air_uses_tmn_by_default():
     a = design_mix(MixDesignInputs(**BASE))
     b = design_mix(MixDesignInputs(**BASE, air_size_mm=19.0))
     assert a.air_percentage == b.air_percentage
+
+
+def test_field_batch_proportion_bags_and_volume():
+    from core.field import field_batch
+
+    batch = field_batch(cement_kg_m3=350, sand_kg_m3=700, gravel_kg_m3=1050, water_kg_m3=175,
+                        volume_m3=2.0, waste_pct=5, bag_kg=50)
+    assert batch.proportion == (1.0, 2.0, 3.0)
+    assert batch.proportion_text() == "1 : 2.00 : 3.00"
+    assert batch.water_cement == pytest.approx(0.5)
+    assert batch.bags_per_m3 == pytest.approx(7.0)
+    # 2 m³ + 5 % de desperdicio = 2.1 m³
+    assert batch.cement_kg == pytest.approx(735)
+    assert batch.cement_bags == pytest.approx(14.7)
+    assert batch.sand_kg == pytest.approx(1470)
+    assert batch.gravel_kg == pytest.approx(2205)
+    assert batch.water_l == pytest.approx(367.5)
+    # Por bulto de 50 kg
+    assert batch.sand_per_bag_kg == pytest.approx(100)
+    assert batch.gravel_per_bag_kg == pytest.approx(150)
+    assert batch.water_per_bag_l == pytest.approx(25)
+
+
+def test_field_batch_rejects_invalid_inputs():
+    from core.field import field_batch
+
+    with pytest.raises(ValueError):
+        field_batch(0, 700, 1050, 175)
+    with pytest.raises(ValueError):
+        field_batch(350, 700, 1050, 175, bag_kg=0)
+    with pytest.raises(ValueError):
+        field_batch(350, 700, 1050, 175, volume_m3=-1)
+
+
+def test_field_batch_from_design_result_uses_corrected_quantities():
+    from core.examples import EXAMPLE_DESIGN, EXAMPLE_MATERIALS
+    from core.field import field_batch_from_result
+
+    result = design_mix(MixDesignInputs(tmn_mm=19.1, **EXAMPLE_DESIGN, **EXAMPLE_MATERIALS))
+    batch = field_batch_from_result(result)
+    c = result.correction
+    assert batch.cement_kg == pytest.approx(result.cement_weight)
+    assert batch.sand_ratio == pytest.approx(c.sand.wet_weight_mix / result.cement_weight)
+    assert batch.water_l == pytest.approx(c.corrected_water)
