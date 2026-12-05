@@ -7,10 +7,11 @@ reescribiendo únicamente este archivo.
 """
 
 import math
+import re
 
 import streamlit as st
 
-from core import __version__, cement, examples, gradation, persistence, presentation, water
+from core import __version__, cement, history, examples, gradation, persistence, presentation, water
 from core.air import air_column, get_air_content
 from core.budget import DEFAULT_GRAVEL_LOOSE_DENSITY, DEFAULT_SAND_LOOSE_DENSITY, Prices, budget_from_result
 from core.field import BAG_SIZES_KG, field_batch_from_result
@@ -29,7 +30,7 @@ from core.tables import (
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
 )
-from ui import charts, style
+from ui import charts, history_store, style
 
 REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
 
@@ -160,6 +161,7 @@ with st.sidebar:
     style.sidebar_brand("Diseño de mezclas de concreto de peso normal por el método ACI 211.1.")
     live_summary = st.container()   # se llena al final, cuando ya están todos los cálculos
     design_file_box = st.container()   # guardar / cargar diseño (también al final)
+    history_box = st.container()       # historial de diseños en el navegador (también al final)
     st.divider()
     st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
 
@@ -831,6 +833,79 @@ with design_file_box:
     message = st.session_state.pop("design_file_message", None)
     if message:
         (st.success if message[0] == "ok" else st.error)(message[1])
+
+# ---------- HISTORIAL DE DISEÑOS - DESIGN HISTORY (core.history + ui.history_store) ----------
+
+# Foto del diseño visible, para que el botón Guardar la use en la siguiente ejecución
+st.session_state["history_snapshot"] = {
+    "design": persistence.design_to_json({key: st.session_state[key] for key in FORM_DEFAULTS},
+                                         gravel_retained_now, sand_retained_now),
+    "metrics": {} if result is None else {
+        "Cemento (kg/m³)": result.cement_weight,
+        "Relación a/c": result.water_cement_ratio,
+    },
+}
+st.session_state.setdefault("history_name", "")
+st.session_state.setdefault("history_nonce", 0)
+
+
+def _queue_history(op):
+    st.session_state["history_nonce"] += 1
+    op["nonce"] = f"{op['kind']}-{st.session_state['history_nonce']}"
+    st.session_state["history_op"] = op
+
+
+def save_to_history():
+    snapshot = st.session_state["history_snapshot"]
+    entry = history.make_entry(st.session_state.history_name, snapshot["design"], snapshot["metrics"])
+    _queue_history({"kind": "save", "entry": entry})
+    st.session_state["history_name"] = ""
+    st.toast(f"Guardado en el historial: {entry['name']}")
+
+
+def load_from_history(entry):
+    try:
+        fields, gravel, sand, skipped = persistence.design_from_json(entry["design"], FORM_DEFAULTS, FORM_CHOICES)
+    except persistence.DesignFileError as error:
+        st.toast(f"No se pudo cargar: {error}")
+        return
+    st.session_state.update(FORM_DEFAULTS)
+    st.session_state.update(fields)
+    st.session_state.update({"gravel_retained": gravel, "sand_retained": sand})
+    st.session_state["editor_version"] += 1
+    note = " (se ignoraron campos inválidos)" if skipped else ""
+    st.toast(f"Cargado: {entry['name']}{note}")
+
+
+def delete_from_history(entry_id):
+    _queue_history({"kind": "delete", "id": entry_id})
+
+
+with history_box:
+    st.markdown("**Historial de diseños**")
+    raw_history = history_store.sync(st.session_state.pop("history_op", None),
+                                     st.session_state.get("history_known_ids"))
+    if raw_history is not None:
+        st.session_state["history_known_ids"] = history.entry_ids(raw_history)
+    entries = history.parse_entries(raw_history)
+    st.text_input("Nombre del diseño", key="history_name", placeholder="Ej.: Losa 3 · f'c 28 MPa",
+                  max_chars=history.NAME_MAX)
+    st.button("Guardar en el historial", on_click=save_to_history, width="stretch",
+              help="Se guarda solo en este navegador (localStorage), no en un servidor.")
+    if not entries:
+        st.caption("Aún no hay diseños guardados en este navegador.")
+    for entry in entries:
+        with st.container(border=True):
+            cement_kg = entry["metrics"].get("Cemento (kg/m³)")
+            detail = f" · {cement_kg:,.0f} kg/m³ de cemento" if cement_kg else ""
+            # El nombre viene del navegador: se escapa para que no se interprete como Markdown
+            safe_name = re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~$:])", r"\\\1", entry["name"])
+            st.markdown(f"**{safe_name}**  \n{entry['saved_at']}{detail}")
+            col_load, col_delete = st.columns(2)
+            col_load.button("Cargar", key=f"hist_load_{entry['id']}", on_click=load_from_history, args=(entry,),
+                            width="stretch")
+            col_delete.button("Borrar", key=f"hist_del_{entry['id']}", on_click=delete_from_history,
+                              args=(entry["id"],), help="Borrar del historial", width="stretch")
 
 # Tras un botón Anterior / Siguiente, sube hasta la barra de pestañas
 if st.session_state.pop("scroll_to_tabs", False):
