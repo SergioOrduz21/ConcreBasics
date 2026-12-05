@@ -1,6 +1,5 @@
 """Pruebas de la lógica de negocio (sin Streamlit)."""
 
-import pandas as pd
 import pytest
 
 from core import aggregates, cement, gradation, moisture, water
@@ -183,3 +182,33 @@ def test_pdf_report_is_generated_with_and_without_optional_parts():
     minimal = build_report(inputs, result)
     assert minimal.startswith(b"%PDF")
     assert len(full) > len(minimal)
+
+
+def test_design_json_round_trip_and_validation():
+    import json
+
+    from core import persistence
+
+    defaults = {"slump_cm": 0.0, "unit": "MPa", "project": ""}
+    choices = {"unit": ["MPa", "PSI"]}
+    text = persistence.design_to_json({"slump_cm": 7.5, "unit": "PSI", "project": "Obra"},
+                                      {'3/4"': 80.0}, {"No. 4": 20.0})
+    fields, gravel, sand, skipped = persistence.design_from_json(text, defaults, choices)
+    assert fields == {"slump_cm": 7.5, "unit": "PSI", "project": "Obra"}
+    assert gravel == {'3/4"': 80.0} and sand == {"No. 4": 20.0} and skipped == []
+
+    # Valores inválidos se ignoran, campos desconocidos también
+    document = json.loads(text)
+    document["fields"].update({"slump_cm": "mucho", "unit": "kN", "otro": 1})
+    fields, _, _, skipped = persistence.design_from_json(json.dumps(document), defaults, choices)
+    assert fields == {"project": "Obra"} and sorted(skipped) == ["slump_cm", "unit"]
+
+    for bad in ("no es json", json.dumps({"format": "otra-app"}),
+                json.dumps({"format": persistence.FORMAT, "version": 99})):
+        with pytest.raises(persistence.DesignFileError):
+            persistence.design_from_json(bad, defaults)
+
+
+def test_fill_and_read_retained_weights():
+    table = gradation.fill_retained(gradation.empty_gravel_table(), {'3/4"': 80.0, "No existe": 5.0})
+    assert gradation.retained_weights(table) == {'3/4"': 80.0}

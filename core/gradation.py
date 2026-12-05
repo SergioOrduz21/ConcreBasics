@@ -24,6 +24,20 @@ def empty_sand_table():
     return empty_gradation_table(SAND_SIEVES)
 
 
+def fill_retained(table, retained):
+    """Copia de la tabla con los pesos retenidos de ``retained`` ({tamiz: gramos}); ignora tamices desconocidos."""
+    table = table.copy()
+    for sieve, grams in (retained or {}).items():
+        table.loc[table["Tamiz"] == sieve, RETAINED_COLUMN] = float(grams)
+    return table
+
+
+def retained_weights(table):
+    """{tamiz: gramos} con los tamices que tienen peso retenido (para guardar el diseño)."""
+    rows = table[table[RETAINED_COLUMN].fillna(0) > 0]
+    return {str(sieve): float(grams) for sieve, grams in zip(rows["Tamiz"], rows[RETAINED_COLUMN])}
+
+
 def total_retained(retained_table):
     """Suma de pesos retenidos (g)."""
     return retained_table[RETAINED_COLUMN].sum()
