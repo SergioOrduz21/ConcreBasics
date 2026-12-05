@@ -17,6 +17,7 @@ from core.tables import (
     EXPOSURE_LEVELS,
     SETTLEMENT_TABLE,
     STANDARD_SIEVES,
+    STRENGTH_STEPS,
     STRENGTH_UNITS,
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
@@ -79,7 +80,7 @@ selected_Settlement = st.number_input("Asentamiento elegido (cm)", min_value=0.0
 
 selected_Settlement_In = water.slump_cm_to_in(selected_Settlement)
 
-st.info(f"Asentamiento seleccionado en {selected_Settlement} cm / {selected_Settlement_In} in.")
+st.info(f"Asentamiento seleccionado en {selected_Settlement} cm / {selected_Settlement_In:.2f} in.")
 
 # ---------- TMN - NMAS (NOMINAL MAXIMUM AGGREGATE SIZE) ----------
 
@@ -326,7 +327,7 @@ concrete_Strength_Mode = st.radio(
 fc_Concrete_Strength = st.number_input(
     "Resistencia del Concreto",
     min_value=0.0,
-    step=10.0 if concrete_Strength_Mode == "MPa" else 100.0,
+    step=STRENGTH_STEPS[concrete_Strength_Mode],
 )
 
 concrete_Strength_DataFrame = water_cement_ratio_table(concrete_Strength_Mode)
@@ -354,7 +355,11 @@ else:
 
 st.header("Cálculo Cantidad de Cemento")
 
-cement_Density = st.number_input("Ingrese la densidad del concreto en kg/m3: ", min_value=0.0, step=100.0)
+cement_Density = st.number_input("Ingrese la densidad del cemento en kg/m3: ", min_value=0.0, step=100.0)
+
+if cement_Density <= 0:
+    st.warning("Ingresa la densidad del cemento (mayor que cero) para continuar.")
+    st.stop()
 
 cement_Weight = cement.cement_weight(water_Content, water_Cement_Ratio)
 cement_Vol = cement.cement_volume(cement_Weight, cement_Density)
@@ -375,8 +380,13 @@ coarse_Factor = aggregates.get_coarse_aggregate_factor(tmn_Selected, sand_Mf)
 
 if coarse_Factor is None:
     st.warning("El TMN o el módulo de finura están fuera del rango de la tabla.")
+    st.stop()
 else:
     st.write(f"Relación b/b0: **{coarse_Factor:.3f}**")
+
+if gravel_Dg <= 0:
+    st.warning("Ingresa la densidad aparente (dg) de la grava (mayor que cero) para continuar.")
+    st.stop()
 
 b0_Value = aggregates.b0_value(gravel_Muc, gravel_Dg)
 

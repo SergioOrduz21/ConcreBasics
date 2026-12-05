@@ -196,16 +196,24 @@ WATER_WITH_AIR_TABLE = pd.DataFrame({
 
 # ---------- RELACION AGUA/CEMENTO - WATER/CEMENT RATIO ----------
 
-STRENGTH_UNITS = ["MPa", "PSI"]
+STRENGTH_UNITS = ["MPa", "kg/cm²", "PSI"]
+
+KGF_CM2_TO_MPA = 0.0980665
+
+_STRENGTH_KGF_CM2 = [175, 210, 245, 280, 315, 350]
 
 _STRENGTH_VALUES = {
-    "MPa": [175, 210, 245, 280, 315, 350],
+    # The ACI table values 175-350 are kg/cm²; MPa is converted from them.
+    "MPa": [round(v * KGF_CM2_TO_MPA, 1) for v in _STRENGTH_KGF_CM2],
+    "kg/cm²": list(_STRENGTH_KGF_CM2),
     "PSI": [2500, 3000, 3500, 4000, 4500, 5000],
 }
 
+STRENGTH_STEPS = {"MPa": 1.0, "kg/cm²": 10.0, "PSI": 100.0}
+
 
 def water_cement_ratio_table(unit):
-    """Tabla a/c vs. resistencia a 28 días para la unidad dada ("MPa" o "PSI")."""
+    """Tabla a/c vs. resistencia a 28 días para la unidad dada ("MPa", "kg/cm²" o "PSI")."""
     return pd.DataFrame({
         "Resistencia a la compresión a los 28 dias": list(_STRENGTH_VALUES[unit]),
         "Concreto sin aire": [0.65, 0.58, 0.52, 0.47, 0.43, 0.40],
