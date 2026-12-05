@@ -25,7 +25,11 @@ contourpy==1.4.0 ; python_full_version >= '3.12'
 cycler==0.12.1
     # via matplotlib
 fonttools==4.69.1
-    # via matplotlib
+    # via
+    #   fpdf2
+    #   matplotlib
+fpdf2==2.9.0
+    # via -r requirements.in
 h11==0.16.0
     # via uvicorn
 idna==3.21
@@ -77,6 +81,7 @@ pandas==3.1.2
     #   streamlit
 pillow==13.0.0
     # via
+    #   fpdf2
     #   matplotlib
     #   streamlit
 protobuf==7.36.2

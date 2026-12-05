@@ -189,3 +189,19 @@ def test_field_batch_from_design_result_uses_corrected_quantities():
     assert batch.cement_kg == pytest.approx(result.cement_weight)
     assert batch.sand_ratio == pytest.approx(c.sand.wet_weight_mix / result.cement_weight)
     assert batch.water_l == pytest.approx(c.corrected_water)
+
+
+def test_pdf_report_is_generated_with_and_without_optional_parts():
+    from core.examples import EXAMPLE_DESIGN, EXAMPLE_MATERIALS, example_gravel_table
+    from core.field import field_batch_from_result
+    from core.report import build_report
+
+    inputs = MixDesignInputs(tmn_mm=19.1, **EXAMPLE_DESIGN, **EXAMPLE_MATERIALS)
+    result = design_mix(inputs)
+
+    full = build_report(inputs, result, gravel_gradation=gradation.compute_gradation(example_gravel_table()),
+                        field=field_batch_from_result(result, 3, 5), project_name="Obra de prueba · piso 3")
+    assert full.startswith(b"%PDF")
+    minimal = build_report(inputs, result)
+    assert minimal.startswith(b"%PDF")
+    assert len(full) > len(minimal)

@@ -23,6 +23,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 - **Corrección por humedad y absorción** de ambos agregados, con la dosificación final lista para obra.
 - **Cantidades para obra:** proporción en peso 1 : x : y, bultos de cemento (50, 42.5 o 25 kg), cantidades para el volumen a vaciar con desperdicio, y lo que lleva cada bulto en la mezcladora.
 - **Datos de ejemplo** con un clic para ver la app funcionando de inmediato.
+- **Informe en PDF** con la estética de la app: datos de entrada, curvas granulométricas, pasos del diseño, dosificación final y cantidades para obra.
 - **Exportación** de la tabla de dosificación a CSV (abre directo en Excel).
 - **Lógica separada de la interfaz:** todo el cálculo vive en `core/`, probado con pytest y reutilizable desde cualquier framework o script.
 
@@ -71,6 +72,7 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   plots.py          Curva granulométrica (devuelve una figura de matplotlib)
   examples.py       Datos de ejemplo para precargar el formulario
   field.py          Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen
+  report.py         Informe del diseño en PDF (fpdf2, sin interfaz)
   mix_design.py     Orquestador: entradas -> diseño completo en una llamada
 tests/              Pruebas de la lógica (pytest)
 docs/               Capturas de pantalla
