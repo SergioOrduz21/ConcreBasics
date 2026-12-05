@@ -18,4 +18,7 @@ Módulos:
     presentation  Versiones "para mostrar" de las tablas (pandas puro).
     plots         Curva granulométrica (matplotlib, sin UI).
     mix_design    Orquestador: entradas -> resultado completo.
+    examples      Datos de ejemplo para precargar el formulario.
 """
+
+__version__ = "2.1.0"

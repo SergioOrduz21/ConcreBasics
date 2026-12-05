@@ -8,9 +8,12 @@ reescribiendo únicamente este archivo.
 
 import streamlit as st
 
-from core import aggregates, cement, gradation, moisture, presentation, summary, water
-from core.air import air_column, get_air_content, size_options, size_range
+from core import __version__, cement, examples, gradation, presentation, water
+from core.air import air_column, get_air_content
+from core.mix_design import MixDesignError, MixDesignInputs, design_mix
+from core.moisture import LabSample
 from core.plots import gradation_curve
+from core.summary import CSV_FILE_NAME, summary_to_csv
 from core.tables import (
     AIR_CONTENT_TABLE,
     COARSE_AGGREGATE_FACTOR_TABLE,
@@ -22,9 +25,18 @@ from core.tables import (
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
 )
-from core.moisture import LabSample
 
-st.set_page_config(page_title="Diseño de Mezclas de Concreto")
+REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
+
+st.set_page_config(
+    page_title="ConcreBasics · Diseño de mezclas ACI",
+    page_icon="🏗️",
+    layout="wide",
+    menu_items={
+        "Report a bug": f"{REPO_URL}/issues",
+        "About": f"**ConcreBasics v{__version__}** · Diseño de mezclas de concreto por el método ACI 211.1.",
+    },
+)
 
 # ---------- ESTILO - STYLE ----------
 
@@ -33,50 +45,125 @@ st.markdown("""
 <style>
 h1, h2, h3, h4 { text-align: center; }
 [data-testid="stHeadingWithActionElements"] { display: flex; justify-content: center; }
-[data-testid="stCaptionContainer"] { text-align: center; }
-[data-testid="stRadio"] { display: flex; flex-direction: column; align-items: center; }
+[data-testid="stMain"] [data-testid="stCaptionContainer"] { text-align: center; }
+[data-testid="stMain"] [data-testid="stRadio"] { display: flex; flex-direction: column; align-items: center; }
 [data-testid="stMetric"] { text-align: center; align-items: center; }
 [data-testid="stMetricLabel"], [data-testid="stMetricValue"] { justify-content: center; }
 [data-testid="stTable"] th, [data-testid="stTable"] td { text-align: center !important; }
+.block-container { max-width: 1200px; padding-top: 2rem; }
 </style>
 """, unsafe_allow_html=True)
 
+# ---------- ESTADO DEL FORMULARIO - FORM STATE ----------
+
+TMN_MODE_GRADATION = "Ingresar pesos retenidos y calcular granulometría"
+TMN_MODE_CONSTRUCTION = "Seleccionar un tamaño según el tipo de construcción"
+WATER_MODE_AUTO = "Automática (interpolada de la tabla)"
+WATER_MODE_MANUAL = "Manual"
+
+FORM_DEFAULTS = {
+    "gravel_dry": 0.0, "gravel_wet": 0.0, "gravel_sss": 0.0,
+    "sand_dry": 0.0, "sand_wet": 0.0, "sand_sss": 0.0,
+    "sand_mf": 0.0, "gravel_muc": 0.0, "gravel_dg": 0.0, "sand_df": 0.0,
+    "cement_density": 0.0,
+    "slump_cm": 0.0,
+    "tmn_mode": TMN_MODE_GRADATION,
+    "gravel_initial_mass": 0.0, "sand_initial_mass": 0.0,
+    "has_added_air": "No",
+    "strength_unit": STRENGTH_UNITS[0],
+    "strength": 0.0,
+}
+
+for form_Key, default_Value in FORM_DEFAULTS.items():
+    st.session_state.setdefault(form_Key, default_Value)
+st.session_state.setdefault("use_example_tables", False)
+st.session_state.setdefault("editor_version", 0)   # changing it resets the gradation editors
+
+
+def load_example():
+    m, d = examples.EXAMPLE_MATERIALS, examples.EXAMPLE_DESIGN
+    gravel, sand = m["gravel_sample"], m["sand_sample"]
+    st.session_state.update({
+        "gravel_dry": gravel.dry_weight, "gravel_wet": gravel.wet_weight, "gravel_sss": gravel.sss_weight,
+        "sand_dry": sand.dry_weight, "sand_wet": sand.wet_weight, "sand_sss": sand.sss_weight,
+        "sand_mf": m["sand_mf"], "gravel_muc": m["gravel_muc"], "gravel_dg": m["gravel_dg"],
+        "sand_df": m["sand_df"], "cement_density": m["cement_density"],
+        "slump_cm": d["slump_cm"],
+        "tmn_mode": TMN_MODE_GRADATION,
+        "gravel_initial_mass": float(examples.example_gravel_table()[gradation.RETAINED_COLUMN].sum()),
+        "sand_initial_mass": float(examples.example_sand_table()[gradation.RETAINED_COLUMN].sum()),
+        "has_added_air": "Si" if d["has_added_air"] else "No",
+        "strength_unit": d["strength_unit"],
+        "strength": d["strength"],
+        "use_example_tables": True,
+    })
+    st.session_state["editor_version"] += 1
+
+
+def clear_form():
+    st.session_state.update(FORM_DEFAULTS)
+    st.session_state["use_example_tables"] = False
+    st.session_state["editor_version"] += 1
+
+
+# ---------- BARRA LATERAL - SIDEBAR ----------
+
+with st.sidebar:
+    st.markdown("## 🏗️ ConcreBasics")
+    st.caption("Diseño de mezclas de concreto de peso normal por el método ACI 211.1.")
+
+    st.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
+    st.button("Limpiar formulario", on_click=clear_form, width="stretch")
+
+    st.markdown(
+        "**Cómo usarla**\n"
+        "1. Ingresa los datos de laboratorio de los agregados.\n"
+        "2. Define asentamiento, TMN, aire y resistencia.\n"
+        "3. Revisa la dosificación final y descárgala."
+    )
+    st.divider()
+    st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
+
 st.title("Diseño de Mezclas de Concreto de Peso Normal")
-st.caption("Cálculo de la mezcla de concreto según el Método ACI")
+st.caption("Cálculo de la mezcla de concreto según el Método ACI 211.1")
 
 # ---------- DATOS INICIALES - INITIAL DATA ----------
 
 st.header("Datos Iniciales")
 
-gravel_Dry_Weight = st.number_input("Peso seco del agregado grueso (Ensayo INV-E-223) en g.", min_value=0.0, step=1.0)
+col_Gravel, col_Sand = st.columns(2)
 
-sand_Dry_Weight = st.number_input("Peso seco del agregado fino (Ensayo INV-E-222) en g.", min_value=0.0, step=1.0)
+with col_Gravel:
+    st.subheader("Agregado grueso")
+    st.number_input("Peso seco (g) · INV-E-223", min_value=0.0, step=1.0, key="gravel_dry")
+    st.number_input("Peso húmedo (g) · INV-E-223", min_value=0.0, step=1.0, key="gravel_wet")
+    st.number_input("Peso saturado y superficialmente seco, SSS (g) · INV-E-223", min_value=0.0, step=1.0, key="gravel_sss")
+    st.number_input("MUC, masa unitaria compacta (kg/m³)", min_value=0.0, step=10.0, key="gravel_muc")
+    st.number_input("Densidad aparente, dg (kg/m³)", min_value=0.0, step=10.0, key="gravel_dg")
 
-gravel_Wet_Weight = st.number_input("Peso húmedo del agregado grueso (Ensayo INV-E-223) en g.", min_value=0.0, step=1.0)
+with col_Sand:
+    st.subheader("Agregado fino")
+    st.number_input("Peso seco (g) · INV-E-222", min_value=0.0, step=1.0, key="sand_dry")
+    st.number_input("Peso húmedo (g) · INV-E-222", min_value=0.0, step=1.0, key="sand_wet")
+    st.number_input("Peso saturado y superficialmente seco, SSS (g) · INV-E-222", min_value=0.0, step=1.0, key="sand_sss")
+    st.number_input("MF, módulo de finura", min_value=0.0, step=0.01, format="%.2f", key="sand_mf",
+                    help="Valores típicos entre 2.3 y 3.1.")
+    st.number_input("Densidad aparente, df (kg/m³)", min_value=0.0, step=10.0, key="sand_df")
 
-sand_Wet_Weight = st.number_input("Peso húmedo del agregado fino (Ensayo INV-E-222) en g.", min_value=0.0, step=1.0)
+st.subheader("Cemento")
+cement_Density = st.number_input("Densidad del cemento (kg/m³)", min_value=0.0, step=10.0, key="cement_density",
+                                 help="Para cemento Portland suele estar alrededor de 3150 kg/m³.")
 
-gravel_Sss_Weight = st.number_input("Peso Saturado y Superficialmente Seco SSS del agregado grueso (Ensayo INV-E-223) en g.", min_value=0.0, step=1.0)
-
-sand_Sss_Weight = st.number_input("Peso Saturado y Superficialmente Seco del agregado fino (Ensayo INV-E-222) en g.", min_value=0.0, step=1.0)
-
-sand_Mf = st.number_input("MF (Modulo de Finura de la arena)", min_value=0.0, step=1.0)
-
-gravel_Muc = st.number_input("MUC (Masa Unitaria Compacta) de la grava", min_value=0.0, step=1.0)
-
-gravel_Dg = st.number_input("Densidad aparente (dg) de la grava", min_value=0.0, step=1.0)
-
-sand_Df = st.number_input("Densidad aparente (dg) del agregado fino", min_value=0.0, step=1.0)
-
-gravel_Sample = LabSample(gravel_Dry_Weight, gravel_Wet_Weight, gravel_Sss_Weight)
-sand_Sample = LabSample(sand_Dry_Weight, sand_Wet_Weight, sand_Sss_Weight)
+state = st.session_state
+gravel_Sample = LabSample(state.gravel_dry, state.gravel_wet, state.gravel_sss)
+sand_Sample = LabSample(state.sand_dry, state.sand_wet, state.sand_sss)
 
 # ---------- ASENTAMIENTO - SETTLEMENT ----------
 
 st.header("Cálculo del Asentamiento")
 st.table(presentation.settlement_table_view(SETTLEMENT_TABLE))
 
-selected_Settlement = st.number_input("Asentamiento elegido (cm)", min_value=0.0, max_value=15.0, step=0.1)
+selected_Settlement = st.number_input("Asentamiento elegido (cm)", min_value=0.0, max_value=15.0, step=0.1, key="slump_cm")
 
 selected_Settlement_In = water.slump_cm_to_in(selected_Settlement)
 
@@ -85,11 +172,11 @@ st.info(f"Asentamiento seleccionado en {selected_Settlement} cm / {selected_Sett
 # ---------- TMN - NMAS (NOMINAL MAXIMUM AGGREGATE SIZE) ----------
 
 
-def show_gradation(title, initial_Mass_Label, base_Table):
+def show_gradation(title, initial_Mass_Label, initial_Mass_Key, base_Table, editor_Key):
     """Captures retained weights for one aggregate and shows its gradation. Returns the percentages table (or None)."""
     st.subheader(title)
 
-    initial_Mass = st.number_input(initial_Mass_Label, min_value=0.0, step=1.0)
+    initial_Mass = st.number_input(initial_Mass_Label, min_value=0.0, step=1.0, key=initial_Mass_Key)
 
     # Only the weight column is editable
     table_Edited = st.data_editor(
@@ -97,6 +184,7 @@ def show_gradation(title, initial_Mass_Label, base_Table):
         disabled=["Tamiz", "Abertura (mm)"],
         column_config={gradation.RETAINED_COLUMN: st.column_config.NumberColumn(min_value=0.0, format="%.2f")},
         hide_index=True,
+        key=f"{editor_Key}_{st.session_state.editor_version}",
     )
 
     percentages_Table = gradation.compute_gradation(table_Edited)
@@ -122,22 +210,28 @@ st.header("Cálculo del TMN (Tamaño Máximo Nominal del Agregado)")
 
 tmn_Mode = st.radio(
     "¿Cómo desea calcular el TMN?",
-    [
-        "Ingresar pesos retenidos y calcular granulometría",
-        "Seleccionar un tamaño según el tipo de construcción"
-    ],
-    horizontal=True
+    [TMN_MODE_GRADATION, TMN_MODE_CONSTRUCTION],
+    horizontal=True,
+    key="tmn_mode",
 )
 
-if tmn_Mode == "Ingresar pesos retenidos y calcular granulometría":
+if tmn_Mode == TMN_MODE_GRADATION:
+    use_Example = st.session_state.use_example_tables
+    col_Gravel, col_Sand = st.columns(2)
 
-    gravel_Percentages_Table = show_gradation(
-        "Granulometría Agregado Grueso", "Masa inicial seca gravas (g)", gradation.empty_gravel_table()
-    )
+    with col_Gravel:
+        gravel_Percentages_Table = show_gradation(
+            "Granulometría Agregado Grueso", "Masa inicial seca gravas (g)", "gravel_initial_mass",
+            examples.example_gravel_table() if use_Example else gradation.empty_gravel_table(),
+            "gravel_editor",
+        )
 
-    show_gradation(
-        "Granulometría Agregado Fino", "Masa inicial seca finos (g)", gradation.empty_sand_table()
-    )
+    with col_Sand:
+        show_gradation(
+            "Granulometría Agregado Fino", "Masa inicial seca finos (g)", "sand_initial_mass",
+            examples.example_sand_table() if use_Example else gradation.empty_sand_table(),
+            "sand_editor",
+        )
 
     # ---------- RESULTADO TMN - TMN RESULT ----------
 
@@ -168,22 +262,24 @@ else:
         format_func=lambda mm: presentation.format_standard_sieve(mm, STANDARD_SIEVES),
     )
 
+if not tmn_Selected:
+    st.warning("Define el TMN para continuar con el diseño.")
+    st.stop()
 
 # ---------- CONTENIDO DE AIRE - AIR CONTENT ----------
 
 st.header("Contenido de Aire en el Concreto")
 
-air_Percentage = 0
-
 concrete_Air_Mode = st.radio(
-    "El concreto tiene aire adicionado?",
+    "¿El concreto tiene aire incluido?",
     ["Si", "No"],
-    horizontal=True
+    horizontal=True,
+    key="has_added_air",
 )
 has_Added_Air = concrete_Air_Mode == "Si"
 
 # With added air: total air by exposure. Without: trapped air.
-exposure_Level = None
+exposure_Level = EXPOSURE_LEVELS[0]
 if has_Added_Air:
     exposure_Level = st.radio(
         "Grado de exposición",
@@ -200,70 +296,15 @@ st.dataframe(
     hide_index=True
 )
 
-st.subheader("Cálculo del porcentaje de aire")
+# Air always uses the TMN defined above (same value as the rest of the design)
+air = get_air_content(tmn_Selected, percentage_Column)
+decimals = 2 if air.exact else 3
 
-tmn_Air_Mode = st.radio(
-    "¿Cómo deseas ingresar el TMN?",
-    [
-        "Seleccionar un tamaño de la tabla",
-        "Ingresar un tamaño personalizado"
-    ],
-    horizontal=True
+st.success(
+    f"Porcentaje {'' if air.exact else 'estimado '}de {air_Result_Label} para TMN = {tmn_Selected:g} mm: "
+    f"{air.percentage:.{decimals}f} % ({air.volume:.{decimals + 2}f} m³ aire/m³ ccto)"
 )
-
-if tmn_Air_Mode == "Seleccionar un tamaño de la tabla":
-
-    # Options labeled in inches and mm
-    tmn_Options = size_options()
-
-    tmn_Selection = st.selectbox(
-        "Selecciona el tamaño del agregado:",
-        options=list(tmn_Options.keys())
-    )
-
-    gravel_Selected_Size = tmn_Options[tmn_Selection]
-
-else:
-
-    min_Size, max_Size = size_range()
-    gravel_Selected_Size = st.number_input(
-        "Ingresa el tamaño del agregado (mm):",
-        min_value=min_Size,
-        max_value=max_Size,
-        value=20.00,
-        step=0.01,
-        format="%.2f"
-    )
-
-if st.button(f"Calcular porcentaje de {air_Result_Label}"):
-
-    air = get_air_content(gravel_Selected_Size, percentage_Column)
-
-    # Persist across reruns, tied to the inputs used
-    st.session_state["air_Result"] = {
-        "key": (percentage_Column, gravel_Selected_Size),
-        "value": air.percentage,
-        "exact": air.exact,
-    }
-
-# Use the stored result only if inputs have not changed
-air_Result = st.session_state.get("air_Result")
-
-if air_Result is not None and air_Result["key"] == (percentage_Column, gravel_Selected_Size):
-    air_Percentage = air_Result["value"]
-
-    if air_Result["exact"]:
-        st.success(f"Porcentaje de {air_Result_Label}: {air_Percentage:.2f} %")
-        st.info(f"Valor decimal: {air_Percentage / 100:.4f} m3 aire/m3 ccto")
-        st.caption("Resultado exacto de la tabla original.")
-    else:
-        st.success(f"Porcentaje estimado de {air_Result_Label}: {air_Percentage:.3f} %")
-        st.info(f"Valor decimal: {air_Percentage / 100:.5f} m3 aire/m3 ccto")
-        st.caption("Resultado calculado mediante interpolación lineal.")
-else:
-    st.warning(f"Presiona el botón para calcular el porcentaje de {air_Result_Label}. Mientras tanto se usa 0 %.")
-
-air_Percentage_Vol = air_Percentage / 100
+st.caption("Valor exacto de la tabla." if air.exact else "Calculado mediante interpolación lineal en la tabla.")
 
 # ---------- CANTIDAD DE AGUA - WATER CONTENT ----------
 
@@ -284,50 +325,47 @@ water_Interpolated = water.get_water_content(selected_Settlement, tmn_Selected, 
 
 water_Mode = st.radio(
     "Cantidad de agua de mezcla",
-    ["Automática (interpolada de la tabla)", "Manual"],
+    [WATER_MODE_AUTO, WATER_MODE_MANUAL],
     horizontal=True
 )
 
-water_Content = 0
+manual_Water = None   # None = the design uses the table value
 
-if water_Mode == "Automática (interpolada de la tabla)":
-    water_Content = water_Interpolated
-
-    if water_Content is None:
+if water_Mode == WATER_MODE_AUTO:
+    if water_Interpolated is None:
         st.warning(
             "No hay dato de agua para ese asentamiento y TMN (fuera del rango de la tabla). "
             "Puedes cambiar a modo Manual para ingresarla."
         )
         st.stop()
-    else:
-        st.write(f"Agua de mezcla: **{water_Content:.1f} kg/m³**")
+    st.write(f"Agua de mezcla: **{water_Interpolated:.1f} kg/m³**")
 
 else:
     # Default is the interpolated value (if any), adjustable
-    water_Content = st.number_input(
+    manual_Water = st.number_input(
         "Agua de mezcla (kg/m³)",
         min_value=0.0,
         value=round(water_Interpolated, 1) if water_Interpolated is not None else 180.0,
         step=1.0
     )
-    st.write(f"Agua de mezcla (manual): **{water_Content:.1f} kg/m³**")
-
-water_Content_Vol = water.water_volume(water_Content)
+    st.write(f"Agua de mezcla (manual): **{manual_Water:.1f} kg/m³**")
 
 # ---------- RELACION AGUA CEMENTO - WATER/CEMENT RATIO ----------
 
 st.header("Cálculo Relación Agua/Cemento (a/c)")
 
 concrete_Strength_Mode = st.radio(
-    "Resistencia del concreto",
+    "Unidades de resistencia",
     STRENGTH_UNITS,
-    horizontal=True
+    horizontal=True,
+    key="strength_unit",
 )
 
 fc_Concrete_Strength = st.number_input(
-    "Resistencia del Concreto",
+    f"Resistencia a la compresión f'c ({concrete_Strength_Mode})",
     min_value=0.0,
     step=STRENGTH_STEPS[concrete_Strength_Mode],
+    key="strength",
 )
 
 concrete_Strength_DataFrame = water_cement_ratio_table(concrete_Strength_Mode)
@@ -347,155 +385,138 @@ water_Cement_Ratio = cement.get_water_cement_ratio(
 if water_Cement_Ratio is None:
     st.warning("La resistencia está fuera del rango de la tabla, no se puede obtener la relación a/c.")
     st.stop()
-else:
-    air_Label = "con aire" if has_Added_Air else "sin aire"
-    st.write(f"Relación a/c ({air_Label}): **{water_Cement_Ratio:.3f}**")
+
+air_Label = "con aire" if has_Added_Air else "sin aire"
+st.write(f"Relación a/c ({air_Label}): **{water_Cement_Ratio:.3f}**")
+
+# ---------- DISEÑO COMPLETO - FULL DESIGN (core.mix_design) ----------
+
+try:
+    result = design_mix(MixDesignInputs(
+        slump_cm=selected_Settlement,
+        tmn_mm=tmn_Selected,
+        has_added_air=has_Added_Air,
+        exposure_level=exposure_Level,
+        water_content=manual_Water,
+        strength=fc_Concrete_Strength,
+        strength_unit=concrete_Strength_Mode,
+        cement_density=cement_Density,
+        sand_mf=state.sand_mf,
+        gravel_muc=state.gravel_muc,
+        gravel_dg=state.gravel_dg,
+        sand_df=state.sand_df,
+        gravel_sample=gravel_Sample,
+        sand_sample=sand_Sample,
+    ))
+except MixDesignError as error:
+    st.warning(f"{error} Completa o revisa los datos iniciales para ver el resto del diseño.")
+    st.stop()
 
 # ---------- CONTENIDO DE CEMENTO - CEMENT CONTENT ----------
 
 st.header("Cálculo Cantidad de Cemento")
 
-cement_Density = st.number_input("Ingrese la densidad del cemento en kg/m3: ", min_value=0.0, step=100.0)
-
-if cement_Density <= 0:
-    st.warning("Ingresa la densidad del cemento (mayor que cero) para continuar.")
-    st.stop()
-
-cement_Weight = cement.cement_weight(water_Content, water_Cement_Ratio)
-cement_Vol = cement.cement_volume(cement_Weight, cement_Density)
-
-st.write(f"Con la cantidad de agua determinada: **{water_Content:.1f} kg/m3** y con la relacion **agua/cemento de: {water_Cement_Ratio:.3f},** la cantidad de **cemento necesaria es de {cement_Weight:.0f} kg/m3**")
-
-st.write(f"El volumen de cemento es de: {cement_Vol:.4f} m3/m3 de concreto")
+st.write(
+    f"Con la cantidad de agua determinada: **{result.water_content:.1f} kg/m³** y con la relación "
+    f"**agua/cemento de {result.water_cement_ratio:.3f}**, la cantidad de **cemento necesaria es de "
+    f"{result.cement_weight:.0f} kg/m³**."
+)
+st.write(f"El volumen de cemento es de: {result.cement_vol:.4f} m³/m³ de concreto.")
 
 # ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
 
 st.header("Cálculo Cantidad de Grava")
 
-st.subheader("Relación b/b0 para diferentes modulos de finura MF de la arena")
+st.subheader("Relación b/b0 para diferentes módulos de finura MF de la arena")
 
 st.table(COARSE_AGGREGATE_FACTOR_TABLE)
 
-coarse_Factor = aggregates.get_coarse_aggregate_factor(tmn_Selected, sand_Mf)
-
-if coarse_Factor is None:
-    st.warning("El TMN o el módulo de finura están fuera del rango de la tabla.")
-    st.stop()
-else:
-    st.write(f"Relación b/b0: **{coarse_Factor:.3f}**")
-
-if gravel_Dg <= 0:
-    st.warning("Ingresa la densidad aparente (dg) de la grava (mayor que cero) para continuar.")
-    st.stop()
-
-b0_Value = aggregates.b0_value(gravel_Muc, gravel_Dg)
-
-st.write(f"EL valor de b0 es igual al **MUC/dg**. Por lo tanto, el valor de b0 en este análisis es de: **{b0_Value:.4f}**")
-
-b_Value = aggregates.coarse_aggregate_volume(coarse_Factor, b0_Value)
-
-st.write(f"Luego, el valor del volumen de agregado grueso por cada m3 de concreto se calcula de la siguiente manera: b = (b/b0)*b0. Por lo mismo, el valor de b es igual a: {b_Value:.4f} m3/m3")
-
-gravel_Weight = aggregates.coarse_aggregate_weight(b_Value, gravel_Dg)
-
-st.write(f"Finalmente, el peso de agregado grueso por cada m3 de concreto se calcula de la siguiente manera: W = b*dg Por lo mismo, el valor del peso de agregado grueso es de: {gravel_Weight:.0f} kg/m3 de concreto")
+st.write(f"Relación b/b0: **{result.coarse_factor:.3f}**")
+st.write(f"El valor de b0 es igual a **MUC/dg**. En este análisis b0 = **{result.b0:.4f}**.")
+st.write(f"Volumen de agregado grueso por m³ de concreto: b = (b/b0)·b0 = **{result.gravel_vol:.4f} m³/m³**.")
+st.write(f"Peso de agregado grueso por m³ de concreto: W = b·dg = **{result.gravel_weight:.0f} kg/m³**.")
 
 # ---------- CANTIDAD DE ARENA - SAND CONTENT ----------
 
 st.header("Cálculo Cantidad de Agregado Fino")
 
-sand_Vol = aggregates.fine_aggregate_volume(cement_Vol, water_Content_Vol, b_Value, air_Percentage_Vol)
-
-st.write(f"La cantidad de agregado fino se define hallando la diferencia entre 1 m3 y la sumatoria de todos los demás volumenes hallados durante el diseño. Luego, el **volumen de agregado fino es de {sand_Vol:.4f} m3/m3 de concreto**")
-
-sand_Weight = aggregates.fine_aggregate_weight(sand_Vol, sand_Df)
-
-st.write(f"El peso del agregado fino es de {sand_Weight:.0f} kg/m3 de concreto")
+st.write(
+    "El volumen de agregado fino es la diferencia entre 1 m³ y la suma de los demás volúmenes "
+    f"del diseño: **{result.sand_vol:.4f} m³/m³ de concreto**."
+)
+st.write(f"El peso del agregado fino es de **{result.sand_weight:.0f} kg/m³** de concreto.")
 
 # ---------- CORRECCION POR HUMEDAD - MOISTURE ADJUSTMENT ----------
 
 st.header("Corrección por Humedad y Dosificación Final")
 
-# Base: 1 m3 of concrete
-if not moisture.has_valid_dry_weights(gravel_Sample, sand_Sample):
-    st.error("Ingresa pesos secos mayores que cero para ambos agregados y verifica los pesos húmedos y SSS.")
+for message in result.warnings:
+    st.warning(message)
 
-elif moisture.has_negative_design_quantities(gravel_Weight, sand_Weight, water_Content):
-    st.error("Las cantidades de diseño no pueden ser negativas.")
+correction = result.correction
 
-else:
-    if moisture.has_suspicious_lab_weights(gravel_Sample, sand_Sample):
-        st.warning("Hay pesos húmedos o SSS menores que el peso seco. Revisa los datos de laboratorio.")
+st.subheader("Corrección por humedad de los agregados")
 
-    correction = moisture.correct_for_moisture(
-        gravel_Weight, sand_Weight, water_Content, gravel_Sample, sand_Sample
-    )
+col1, col2 = st.columns(2)
 
-    # ---------- CORRECCION POR AGREGADO - CORRECTION PER AGGREGATE ----------
+for column, title, aggregate in (
+    (col1, "Agregado grueso", correction.gravel),
+    (col2, "Agregado fino", correction.sand),
+):
+    with column:
+        st.markdown(f"#### {title}")
+        st.write(f"Humedad: {aggregate.moisture * 100:.2f} %")
+        st.write(f"Absorción: {aggregate.absorption * 100:.2f} %")
+        st.write(f"Peso húmedo de diseño: {aggregate.wet_weight_mix:.2f} kg/m³")
+        st.write(f"Corrección de agua: {aggregate.water_correction:+.2f} kg/m³")
 
-    st.subheader("Corrección por humedad de los agregados")
+st.divider()
 
-    col1, col2 = st.columns(2)
+st.metric("Corrección total de agua", f"{correction.total_water_correction:+.2f} kg/m³")
 
-    for column, title, aggregate in (
-        (col1, "Agregado grueso", correction.gravel),
-        (col2, "Agregado fino", correction.sand),
-    ):
-        with column:
-            st.markdown(f"#### {title}")
-            st.write(f"Humedad: {aggregate.moisture * 100:.2f} %")
-            st.write(f"Absorción: {aggregate.absorption * 100:.2f} %")
-            st.write(f"Peso húmedo de diseño: {aggregate.wet_weight_mix:.2f} kg/m³")
-            st.write(f"Corrección de agua: {aggregate.water_correction:+.2f} kg/m³")
+# ---------- DOSIFICACION FINAL - FINAL BATCHING ----------
 
-    st.divider()
+st.subheader("Dosificación final corregida")
 
-    st.metric("Corrección total de agua", f"{correction.total_water_correction:+.2f} kg/m³")
+col1, col2, col3, col4 = st.columns(4)
 
-    if correction.corrected_water < 0:
-        st.error("El agua corregida es negativa. Revisa los datos de diseño, humedad y absorción.")
-    else:
-        # ---------- DOSIFICACION FINAL - FINAL BATCHING ----------
+col1.metric("Cemento", f"{result.cement_weight:.2f} kg/m³")
+col2.metric("Grava húmeda", f"{correction.gravel.wet_weight_mix:.2f} kg/m³")
+col3.metric("Arena húmeda", f"{correction.sand.wet_weight_mix:.2f} kg/m³")
+col4.metric("Agua corregida", f"{correction.corrected_water:.2f} kg/m³")
 
-        st.subheader("Dosificación final corregida")
+st.caption(
+    "Las masas húmedas son las cantidades de agregado que "
+    "se deben dosificar. El agua corregida es la cantidad "
+    "que se añade, considerando el agua aportada o absorbida "
+    "por los agregados."
+)
 
-        col1, col2, col3 = st.columns(3)
+# ---------- TABLA RESUMEN - SUMMARY TABLE ----------
 
-        col1.metric("Grava húmeda", f"{correction.gravel.wet_weight_mix:.2f} kg/m³")
-        col2.metric("Arena húmeda", f"{correction.sand.wet_weight_mix:.2f} kg/m³")
-        col3.metric("Agua corregida", f"{correction.corrected_water:.2f} kg/m³")
+st.subheader("Tabla resumen de dosificación por 1 m³")
 
-        st.caption(
-            "Las masas húmedas son las cantidades de agregado que "
-            "se deben dosificar. El agua corregida es la cantidad "
-            "que se añade, considerando el agua aportada o absorbida "
-            "por los agregados."
-        )
+st.dataframe(
+    result.summary,
+    width="stretch",
+    hide_index=True,
+    column_config={
+        column: st.column_config.NumberColumn(format="%.4f" if "Volumen" in column else "%.2f")
+        for column in result.summary.columns if column != "Material"
+    },
+)
 
-        # ---------- TABLA RESUMEN - SUMMARY TABLE ----------
+st.download_button(
+    label="Descargar tabla de dosificación (CSV)",
+    data=summary_to_csv(result.summary),
+    file_name=CSV_FILE_NAME,
+    mime="text/csv"
+)
 
-        mix_Table = summary.build_mix_summary(
-            cement_Weight, cement_Vol,
-            gravel_Weight, b_Value,
-            sand_Weight, sand_Vol,
-            water_Content, water_Content_Vol,
-            air_Percentage_Vol,
-            correction,
-        )
+# ---------- PIE DE PAGINA - FOOTER ----------
 
-        st.subheader("Tabla resumen de dosificación por 1 m³")
-
-        st.dataframe(
-            mix_Table,
-            width="stretch",
-            hide_index=True
-        )
-
-        st.download_button(
-            label="Descargar tabla de dosificación (CSV)",
-            data=summary.summary_to_csv(mix_Table),
-            file_name=summary.CSV_FILE_NAME,
-            mime="text/csv"
-        )
-
-# ---------- AJUSTE DE MEZCLAS DE PRUEBA - TRIAL BATCH ADJUSTMENT ----------
+st.divider()
+st.caption(
+    f"ConcreBasics v{__version__} · Método ACI 211.1 · "
+    f"[Código fuente]({REPO_URL}) · Los resultados son una guía de diseño y deben validarse con mezclas de prueba."
+)

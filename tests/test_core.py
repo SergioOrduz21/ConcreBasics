@@ -103,3 +103,23 @@ def test_core_has_no_streamlit_dependency():
     import pathlib
     for path in pathlib.Path(__file__).resolve().parents[1].joinpath("core").glob("*.py"):
         assert "streamlit" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_example_data_gives_complete_design():
+    from core import examples
+
+    gravel = gradation.compute_gradation(examples.example_gravel_table())
+    assert gradation.compute_gradation(examples.example_sand_table()) is not None
+    tmn_mm = float(gradation.find_tmn(gravel)["Abertura (mm)"].iloc[0])
+
+    m, d = examples.EXAMPLE_MATERIALS, examples.EXAMPLE_DESIGN
+    result = design_mix(MixDesignInputs(tmn_mm=tmn_mm, **m, **d))
+    assert result.summary["Volumen (m³/m³)"].sum() == pytest.approx(1.0)
+    assert result.correction.corrected_water > 0
+    assert not result.warnings
+
+
+def test_air_uses_tmn_by_default():
+    a = design_mix(MixDesignInputs(**BASE))
+    b = design_mix(MixDesignInputs(**BASE, air_size_mm=19.0))
+    assert a.air_percentage == b.air_percentage
