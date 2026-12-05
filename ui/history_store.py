@@ -7,6 +7,7 @@ quedan solo en el navegador del usuario: nada se envía a un servidor.
 """
 
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
 from core.history import MAX_ENTRIES, STORAGE_KEY
 
@@ -36,11 +37,23 @@ export default function (component) {
 }
 """
 
-_store = st.components.v2.component("concrebasics_history_store", js=_JS)
+_NAME = "concrebasics_history_store"
+_store = st.components.v2.component(_NAME, js=_JS)
 
 
 def sync(op=None, known_ids=None):
     """Monta el puente y devuelve la lista cruda del navegador (None hasta que responda)."""
+    global _store
+    try:
+        return _mount(op, known_ids)
+    except StreamlitAPIException:
+        # Algunos entornos (versiones de Streamlit, pruebas con AppTest) reinician el registro de
+        # componentes entre ejecuciones: se vuelve a registrar y se monta de nuevo.
+        _store = st.components.v2.component(_NAME, js=_JS)
+        return _mount(op, known_ids)
+
+
+def _mount(op, known_ids):
     import json
 
     result = _store(
