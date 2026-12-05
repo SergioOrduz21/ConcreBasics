@@ -5,7 +5,7 @@
 [![Pruebas](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml/badge.svg)](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B?logo=streamlit&logoColor=white)
-![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
+![Licencia: todos los derechos reservados](https://img.shields.io/badge/licencia-todos%20los%20derechos%20reservados-lightgrey)
 [![Abrir en Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/)
 
 ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica estándar del comité 211 del ACI. A partir de los ensayos de laboratorio de los agregados calcula, paso a paso, las cantidades de cemento, agua, agregado grueso y agregado fino por metro cúbico, y las corrige por humedad y absorción.
@@ -102,7 +102,7 @@ Incluye pruebas de la lógica (`tests/test_core.py`) y pruebas de humo de la int
 
 La versión pública está en https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/.
 
-Para publicar tu propia copia (por ejemplo, desde un *fork*), el repositorio ya está listo para publicarse tal cual (`requirements.txt` y `.streamlit/config.toml` en la raíz):
+Para volver a publicarla, el repositorio ya está listo para publicarse tal cual (`requirements.txt` y `.streamlit/config.toml` en la raíz):
 
 1. Entra a [share.streamlit.io](https://share.streamlit.io) con tu cuenta de GitHub.
 2. **Create app** → **Deploy a public app from GitHub**.
@@ -115,10 +115,10 @@ Cada *push* a `main` vuelve a publicar la app automáticamente.
 
 Los resultados son una guía de diseño basada en las tablas del ACI 211.1. Toda dosificación debe validarse con mezclas de prueba en laboratorio antes de usarse en obra.
 
-## Contribución
+## Reportes y sugerencias
 
-Las contribuciones son bienvenidas: haz un *fork*, crea una rama con tu cambio y abre un *Pull Request*. Para reportar un error, abre un [issue](https://github.com/SergioOrduz21/ConcreBasics/issues).
+Para reportar un error o proponer una mejora, abre un [issue](https://github.com/SergioOrduz21/ConcreBasics/issues).
 
 ## Licencia
 
-Distribuido bajo la licencia MIT. Consulta [LICENSE](LICENSE).
+© 2026 Sergio Orduz. Todos los derechos reservados. El código es visible para consulta, pero no se permite copiarlo, modificarlo, redistribuirlo ni usarlo comercialmente sin autorización por escrito. Consulta [LICENSE](LICENSE).
