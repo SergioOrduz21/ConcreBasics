@@ -1,10 +1,38 @@
+# Tema "ingeniería": híbrido entre el DESIGN.md (Ventriloc) y la línea de autodesk.com.
+# Superficies blanco/gris, texto grafito, naranja solo como acento, esquinas rectas.
 [theme]
 base = "light"
-primaryColor = "#C2410C"
+primaryColor = "#202020"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F4F6"
-textColor = "#1F2937"
-font = "sans serif"
+secondaryBackgroundColor = "#F5F5F5"
+textColor = "#202020"
+linkColor = "#202020"
+linkUnderline = true
+borderColor = "#E0E0E0"
+dataframeBorderColor = "#E0E0E0"
+dataframeHeaderBackgroundColor = "#EFEFEF"
+dataframeHeaderTextColor = "#202020"
+showWidgetBorder = true
+showSidebarBorder = true
+orangeColor = "#FF682C"
+blueBackgroundColor = "#F5F5F5"
+blueTextColor = "#202020"
+greenBackgroundColor = "#F5F5F5"
+greenTextColor = "#202020"
+yellowBackgroundColor = "#FFF3EC"
+yellowTextColor = "#5A2A12"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
+headingFont = "Inter Tight:https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400&display=swap, sans-serif"
+headingFontWeights = [400, 400, 400, 400, 500, 500]
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap, monospace"
+baseRadius = "0.25rem"
+buttonRadius = "none"
+chartCategoricalColors = ["#FF682C", "#816729", "#202020", "#828282"]
+
+[theme.sidebar]
+backgroundColor = "#F5F5F5"
+secondaryBackgroundColor = "#FFFFFF"
+headingFontWeights = [400, 400, 400, 400, 500, 500]
 
 [server]
 headless = true
