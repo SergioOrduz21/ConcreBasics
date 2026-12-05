@@ -42,7 +42,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Se abre en `http://localhost:8501`. Si solo quieres explorar, pulsa **Cargar datos de ejemplo** en la barra lateral.
+Se abre en `http://localhost:8501`. Si solo quieres explorar, pulsa **Cargar datos de ejemplo** en la cabecera.
 
 ## Estructura del proyecto
 
@@ -50,7 +50,8 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 
 ```
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
-.streamlit/         Tema y configuración de Streamlit
+.streamlit/         Tema de Streamlit (colores, fuentes, esquinas)
+ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
