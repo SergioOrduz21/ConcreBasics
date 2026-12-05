@@ -99,6 +99,28 @@ def test_design_mix_out_of_range():
         design_mix(MixDesignInputs(**{**BASE, "cement_density": 0.0}))
 
 
+def test_design_mix_rejects_zero_sand_density_and_non_finite_values():
+    # Auditoría 2026-12 (F-11): densidad de arena 0 daba un diseño con 0 kg de arena sin aviso,
+    # y un dato infinito llenaba la tabla de NaN.
+    with pytest.raises(MixDesignError, match="arena"):
+        design_mix(MixDesignInputs(**{**BASE, "sand_df": 0.0}))
+    with pytest.raises(MixDesignError):
+        design_mix(MixDesignInputs(**{**BASE, "gravel_dg": float("inf")}))
+    with pytest.raises(MixDesignError):
+        design_mix(MixDesignInputs(**{**BASE, "slump_cm": float("nan")}))
+    with pytest.raises(MixDesignError):
+        design_mix(MixDesignInputs(**{**BASE, "sand_sample": LabSample(float("inf"), 1.0, 1.0)}))
+
+
+def test_gradation_curve_alt_describes_points():
+    from core import examples, presentation
+
+    table = gradation.compute_gradation(examples.example_gravel_table())
+    alt = presentation.gradation_curve_alt("Granulometría Agregado Grueso", table)
+    assert alt.startswith("Granulometría Agregado Grueso")
+    assert '3/4": 92 %' in alt and "Fondo" not in alt
+
+
 def test_core_has_no_streamlit_dependency():
     import pathlib
     for path in pathlib.Path(__file__).resolve().parents[1].joinpath("core").glob("*.py"):

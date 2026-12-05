@@ -62,3 +62,13 @@ def water_table_view(table, has_added_air):
 
 def format_standard_sieve(mm, standard_sieves):
     return f'{mm:g} mm ({standard_sieves[mm]})'
+
+
+def gradation_curve_alt(title, percentages_table):
+    """Texto alternativo de la curva granulométrica (WCAG 1.1.1): describe la curva en palabras."""
+    data = percentages_table[percentages_table["Abertura (mm)"].notna()]
+    points = "; ".join(f"{row['Tamiz']}: {row['% Pasa']:.0f} %" for _, row in data.iterrows())
+    return (
+        f"{title}: curva del porcentaje que pasa por cada tamiz, en escala logarítmica. "
+        f"{points}. Los valores exactos están en la tabla de arriba."
+    )

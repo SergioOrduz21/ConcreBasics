@@ -1,0 +1,7 @@
+# Dependencias directas (rangos). requirements.txt es el lockfile generado a partir de este archivo:
+#   uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
+# Streamlit Community Cloud instala requirements.txt.
+streamlit>=1.68,<2  # 1.68: st.pyplot(alt=...)
+numpy>=1.26,<3
+pandas>=2.2,<4
+matplotlib>=3.8,<4
