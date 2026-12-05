@@ -33,10 +33,53 @@ Una herramienta desarrollada en Python para automatizar y facilitar el diseño d
 
 ## Uso
 
-Ejecuta el archivo principal para iniciar la aplicación. Sigue las instrucciones en pantalla para ingresar las propiedades de los materiales y obtener el diseño de mezcla.
+Ejecuta la interfaz web (Streamlit). Sigue las instrucciones en pantalla para ingresar las propiedades de los materiales y obtener el diseño de mezcla.
 
 ```bash
-python main.py
+streamlit run app.py
+```
+
+## Estructura del proyecto
+
+La lógica de cálculo está separada de la interfaz, para poder cambiar Streamlit por otro framework (Flask, FastAPI, Django, Qt, una CLI...) sin tocar los cálculos:
+
+```
+app.py              Interfaz Streamlit (solo captura de datos y visualización)
+core/               Lógica de negocio, sin dependencias de Streamlit
+  tables.py         Tablas de referencia ACI 211.1
+  gradation.py      Granulometría y TMN
+  air.py            Contenido de aire
+  water.py          Agua de mezcla
+  cement.py         Relación a/c y cemento
+  aggregates.py     Agregado grueso (b/b0) y fino
+  moisture.py       Corrección por humedad y absorción
+  summary.py        Tabla resumen y exportación CSV
+  presentation.py   Tablas formateadas para mostrar (pandas)
+  plots.py          Curva granulométrica (devuelve una figura de matplotlib)
+  mix_design.py     Orquestador: entradas -> diseño completo en una llamada
+tests/              Pruebas de la lógica (pytest)
+```
+
+Para usar la lógica desde otro framework o un script:
+
+```python
+from core.mix_design import MixDesignInputs, design_mix
+from core.moisture import LabSample
+
+resultado = design_mix(MixDesignInputs(
+    slump_cm=7.5, tmn_mm=19.0, strength=280, cement_density=3150,
+    sand_mf=2.8, gravel_muc=1600, gravel_dg=2650, sand_df=2600,
+    gravel_sample=LabSample(dry_weight=1000, wet_weight=1020, sss_weight=1030),
+    sand_sample=LabSample(dry_weight=500, wet_weight=512, sss_weight=510),
+))
+print(resultado.summary)
+```
+
+## Pruebas
+
+```bash
+pip install -r requirements-dev.txt
+pytest
 ```
 
 ## Contribución
