@@ -39,7 +39,7 @@ class MixDesignInputs:
     water_content: Optional[float] = None
     # Resistencia
     strength: float = 0.0
-    strength_unit: str = "MPa"           # "MPa" | "PSI"
+    strength_unit: str = "MPa"           # "MPa" | "kg/cm²" | "PSI"
     cement_density: float = 0.0          # kg/m3
     # Agregados
     sand_mf: float = 0.0
