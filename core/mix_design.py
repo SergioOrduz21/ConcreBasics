@@ -11,7 +11,8 @@ La UI de Streamlit usa las mismas funciones paso a paso (para mostrar
 resultados intermedios), así que ambos caminos dan exactamente los mismos números.
 """
 
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass, field, fields
 from typing import Optional
 
 import pandas as pd
@@ -70,8 +71,23 @@ class MixDesignResult:
     warnings: tuple = ()
 
 
+def _check_finite(inputs):
+    """Rechaza valores infinitos o NaN, que producirían una tabla con NaN en vez de un error claro."""
+    values = []
+    for f in fields(inputs):
+        value = getattr(inputs, f.name)
+        if isinstance(value, LabSample):
+            values += [(f.name, v) for v in (value.dry_weight, value.wet_weight, value.sss_weight)]
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            values.append((f.name, value))
+    for name, value in values:
+        if not math.isfinite(value):
+            raise MixDesignError(f"El dato «{name}» no es un número válido.")
+
+
 def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
     i = inputs
+    _check_finite(i)
     warnings = []
 
     # Aire
@@ -108,6 +124,8 @@ def design_mix(inputs: MixDesignInputs) -> MixDesignResult:
     gravel_weight = aggregates.coarse_aggregate_weight(gravel_vol, i.gravel_dg)
 
     # Agregado fino
+    if i.sand_df <= 0:
+        raise MixDesignError("La densidad aparente de la arena debe ser mayor que cero.")
     sand_vol = aggregates.fine_aggregate_volume(cement_vol, water_vol, gravel_vol, air.volume)
     sand_weight = aggregates.fine_aggregate_weight(sand_vol, i.sand_df)
 

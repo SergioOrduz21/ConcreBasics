@@ -264,7 +264,13 @@ def show_gradation(title, initial_mass_label, initial_mass_key, base_table, edit
             st.caption(f"Total retenido: {total:.1f} g | Diferencia vs. masa inicial: {difference:.2f} %")
 
         # Grading curve
-        st.altair_chart(charts.gradation_chart(percentages_table), width="stretch")
+        st.altair_chart(
+            charts.gradation_chart(
+                percentages_table,
+                description=presentation.gradation_curve_alt(title, percentages_table),
+            ),
+            width="stretch",
+        )
     else:
         st.info("Ingresa los pesos retenidos para ver los resultados.")
 
@@ -544,7 +550,8 @@ def show_results(result):
 
         st.subheader("Relación b/b0 para diferentes módulos de finura MF de la arena")
 
-        st.table(COARSE_AGGREGATE_FACTOR_TABLE)
+        # st.dataframe (no st.table): con 13 columnas hace scroll en móvil y debe poder recorrerse con teclado.
+        st.dataframe(COARSE_AGGREGATE_FACTOR_TABLE.rename(columns=str), hide_index=True)
 
         style.spec_sheet("Agregado grueso", [
             ("Relación b/b0 (tabla)", result.coarse_factor, "", 3),
