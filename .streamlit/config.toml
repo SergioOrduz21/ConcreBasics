@@ -36,6 +36,8 @@ headingFontWeights = [400, 400, 400, 400, 500, 500]
 
 [server]
 headless = true
+# Solo se suben diseños guardados en JSON (unos KB): límite de 1 MB en vez de 200 MB (checklist F-16).
+maxUploadSize = 1
 
 [browser]
 gatherUsageStats = false

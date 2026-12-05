@@ -11,8 +11,11 @@ from core.gradation import curve_data
 from .style import EMBER, GRAPHITE, MIST, SLATE
 
 
-def gradation_chart(percentages_table):
-    """Curva granulométrica interactiva: eje logarítmico invertido, tooltips por tamiz y zoom."""
+def gradation_chart(percentages_table, description=None):
+    """Curva granulométrica interactiva: eje logarítmico invertido, tooltips por tamiz y zoom.
+
+    ``description`` es el texto alternativo (WCAG 1.1.1): Vega lo pone como ``aria-label`` del gráfico.
+    """
     data = curve_data(percentages_table)[["Tamiz", "Abertura (mm)", "% Pasa", "% Retenido"]].copy()
     data.columns = ["tamiz", "abertura", "pasa", "retenido"]
     sieves = data["abertura"].tolist()
@@ -35,7 +38,7 @@ def gradation_chart(percentages_table):
 
     return (
         (line + points)
-        .properties(height=320)
+        .properties(height=320, **({"description": description} if description else {}))
         .configure_axis(gridColor=MIST, domainColor=GRAPHITE, tickColor=GRAPHITE, labelColor=GRAPHITE,
                         titleColor=SLATE, titleFontWeight="normal", labelFontSize=10, titleFontSize=11)
         .configure_view(stroke=None)

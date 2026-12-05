@@ -30,7 +30,8 @@ def test_example_data_produces_full_design():
 
 def test_flow_is_split_in_four_tabs():
     at = run_app()
-    assert [t.label for t in at.tabs] == ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
+    assert [t.label for t in at.tabs] == ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados",
+                                     "05 · Cilindros"]
 
 
 def test_empty_form_shows_pending_steps_instead_of_stopping():
@@ -56,6 +57,15 @@ def test_admixtures_change_design():
     at.number_input(key="adm_replacement").set_value(20.0).run()
     assert not at.exception
     assert any("Aditivos y adiciones" in str(h.proto) for h in at.get("html"))
+
+
+def test_cylinder_tab_evaluates_breaks():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    next(b for b in at.button if b.label == "Usar f'c del diseño").click().run()
+    assert at.number_input(key="cyl_fc").value == 28.0
+    assert not at.exception
+    assert any("Ingresa la carga de rotura" in i.value for i in at.info)
 
 
 def test_example_data_shows_budget():

@@ -3,7 +3,7 @@
 **Diseño de mezclas de concreto de peso normal por el método ACI 211.1**, en una app web hecha con Python y Streamlit.
 
 [![Pruebas](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml/badge.svg)](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B?logo=streamlit&logoColor=white)
 ![Licencia: todos los derechos reservados](https://img.shields.io/badge/licencia-todos%20los%20derechos%20reservados-lightgrey)
 [![Abrir en Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/)
@@ -34,7 +34,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 
 ## Instalación
 
-Requiere Python 3.10 o superior.
+Requiere Python 3.11 o superior. `requirements.txt` tiene las versiones fijas (lockfile); para cambiar una dependencia edita `requirements.in` y regenera el lock con `uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt`.
 
 ```bash
 git clone https://github.com/SergioOrduz21/ConcreBasics.git
@@ -103,7 +103,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Incluye pruebas de la lógica (`tests/test_core.py`) y pruebas de humo de la interfaz con `streamlit.testing` (`tests/test_app.py`). GitHub Actions las corre en cada *push* a `main` y en cada *Pull Request*, con Python 3.10, 3.12 y 3.13.
+Incluye pruebas de la lógica (`tests/test_core.py`) y pruebas de humo de la interfaz con `streamlit.testing` (`tests/test_app.py`). GitHub Actions las corre en cada *push* a `main` y en cada *Pull Request*, con Python 3.11, 3.12 y 3.13, y auditan las dependencias con `pip-audit`. Dependabot propone actualizaciones cada semana.
 
 ## Publicación en Streamlit Community Cloud
 

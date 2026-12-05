@@ -44,3 +44,38 @@ def gradation_curve(percentages_table):
 
     fig.tight_layout()
     return fig
+
+
+def strength_gain_chart(results, fc, unit="MPa", max_age=None):
+    """Curva esperada de ganancia de resistencia, f'c y las roturas medidas (en la unidad dada)."""
+    from .cylinders import DESIGN_AGE_DAYS, expected_ratio, from_mpa
+
+    ages = [r.age_days for r in results]
+    top = max([DESIGN_AGE_DAYS + 7] + [a + 3 for a in ages]) if max_age is None else max_age
+    xs = [i * top / 200 for i in range(1, 201)]
+
+    fig = Figure(figsize=(8, 4.2))
+    ax = fig.subplots()
+    fig.patch.set_facecolor("white")
+    ax.plot(xs, [fc * expected_ratio(x) for x in xs], color=MUTED_COLOR, linewidth=1.1, linestyle="--",
+            label="Ganancia esperada (ACI 209)")
+    ax.axhline(fc, color=AXIS_COLOR, linewidth=0.9, label=f"f'c = {fc:g} {unit}")
+    if results:
+        ax.plot(ages, [from_mpa(r.strength_mpa, unit) for r in results], linestyle="none",
+                marker="o", markersize=6, markerfacecolor="white", markeredgecolor=LINE_COLOR,
+                markeredgewidth=1.5, label="Roturas")
+    ax.set_xlim(0, top)
+    ax.set_ylim(0, None)
+    ax.set_xlabel("Edad (días)", color=MUTED_COLOR, fontsize=9)
+    ax.set_ylabel(f"Resistencia ({unit})", color=MUTED_COLOR, fontsize=9)
+    ax.grid(True, color=GRID_COLOR, linewidth=0.7)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(AXIS_COLOR)
+        ax.spines[side].set_linewidth(0.8)
+    ax.tick_params(colors=AXIS_COLOR, labelsize=8, length=3, width=0.6)
+    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    fig.tight_layout()
+    return fig
