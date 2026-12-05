@@ -16,6 +16,7 @@ from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
 from core.plots import gradation_curve
+from core.report import build_report
 from core.summary import CSV_FILE_NAME, summary_to_csv
 from core.tables import (
     AIR_CONTENT_TABLE,
@@ -72,6 +73,7 @@ FORM_DEFAULTS = {
     "field_volume": 1.0,
     "field_waste": 5.0,
     "field_bag": BAG_SIZES_KG[0],
+    "project_name": "",
 }
 
 FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
@@ -135,7 +137,7 @@ with style.hero(
     __version__,
     REPO_URL,
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
-           ("Salida", "Dosificación CSV")],
+           ("Salida", "Informe PDF · CSV")],
 ):
     col_Example, col_Clear, _ = st.columns([1.3, 1.1, 3])
     col_Example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
@@ -231,6 +233,7 @@ def show_gradation(title, initial_Mass_Label, initial_Mass_Key, base_Table, edit
 
 
 tmn_Selected = 0
+gravel_Percentages_Table = sand_Percentages_Table = None
 with tab_Gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir de la granulometría del agregado grueso o del tipo de construcción."):
 
     tmn_Mode = st.radio(
@@ -252,7 +255,7 @@ with tab_Gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir 
             )
 
         with col_Sand:
-            show_gradation(
+            sand_Percentages_Table = show_gradation(
                 "Granulometría Agregado Fino", "Masa inicial seca finos (g)", "sand_initial_mass",
                 examples.example_sand_table() if use_Example else gradation.empty_sand_table(),
                 "sand_editor",
@@ -496,7 +499,7 @@ result, design_Error = None, None
 
 if materials_Ok and design_Ok:
     try:
-        result = design_mix(MixDesignInputs(
+        design_Inputs = MixDesignInputs(
             slump_cm=selected_Settlement,
             tmn_mm=tmn_Selected,
             has_added_air=has_Added_Air,
@@ -512,7 +515,8 @@ if materials_Ok and design_Ok:
             gravel_sample=gravel_Sample,
             sand_sample=sand_Sample,
             admixtures=admixture_inputs,
-        ))
+        )
+        result = design_mix(design_Inputs)
     except MixDesignError as error:
         design_Error = str(error)
 
@@ -675,6 +679,28 @@ def show_results(result):
         ], code="OB-01")
         st.caption("Las cantidades son en peso, con los agregados en su humedad actual. Si la humedad de la "
                    "arena o la grava cambia en obra, vuelve a medirla y actualiza los datos de laboratorio.")
+
+    # ---------- INFORME PDF - PDF REPORT (core.report) ----------
+
+    with style.section(12, "Informe en PDF",
+                       "Datos de entrada, curvas granulométricas, pasos del diseño, dosificación y cantidades para obra."):
+
+        col_Name, col_Pdf = st.columns([2, 1], vertical_alignment="bottom")
+        project_Name = col_Name.text_input("Nombre del proyecto u obra (opcional)", key="project_name",
+                                           placeholder="Ej.: Edificio Los Pinos · placa piso 3")
+
+        def make_pdf(inputs=design_Inputs, result=result, gravel=gravel_Percentages_Table,
+                     sand=sand_Percentages_Table, batch=batch, name=project_Name):
+            return build_report(inputs, result, gravel_gradation=gravel, sand_gradation=sand,
+                                field=batch, project_name=name)
+
+        col_Pdf.download_button(
+            label="Descargar informe (PDF)",
+            data=make_pdf,
+            file_name="informe_concrebasics.pdf",
+            mime="application/pdf",
+            width="stretch",
+        )
 
 
 def show_pending():

@@ -56,3 +56,9 @@ def test_admixtures_change_design():
     at.number_input(key="adm_replacement").set_value(20.0).run()
     assert not at.exception
     assert any("Aditivos y adiciones" in str(h.proto) for h in at.get("html"))
+
+
+def test_example_data_offers_pdf_report():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))
