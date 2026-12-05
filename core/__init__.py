@@ -21,6 +21,7 @@ Módulos:
     examples      Datos de ejemplo para precargar el formulario.
     field         Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen.
     report        Informe del diseño en PDF (fpdf2).
+    persistence   Guardar y cargar un diseño como JSON.
 """
 
-__version__ = "2.4.0"
+__version__ = "2.5.0"

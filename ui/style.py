@@ -307,7 +307,7 @@ def stat_grid(items):
 
 
 def sidebar_brand(caption):
-    st.html(f'<div class="cb-side-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>')
+    st.html('<div class="cb-side-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>')
     st.caption(caption)
 
 
