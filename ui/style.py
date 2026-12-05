@@ -169,11 +169,43 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 [data-testid="stSidebar"] .cb-side-brand {{ display: flex; align-items: center; gap: 0.55rem; font-family: var(--display);
   font-size: 1.2rem; color: var(--graphite); margin-bottom: 0.4rem; }}
 [data-testid="stSidebar"] .cb-side-brand .cb-mark {{ width: 12px; height: 12px; background: var(--ember); display: inline-block; }}
-.cb-steps {{ counter-reset: step; list-style: none; padding: 0 !important; margin: 0.5rem 0 0 0 !important; }}
-.cb-steps li {{ margin: 0 !important; }}
-.cb-steps li {{ counter-increment: step; display: grid; grid-template-columns: 2rem 1fr; padding: 0.65rem 0;
-  border-top: 1px solid var(--mist); font-size: 0.88rem; color: var(--steel); }}
-.cb-steps li::before {{ content: counter(step, decimal-leading-zero); font-family: var(--mono); color: var(--ember); font-size: 0.78rem; padding-top: 0.1rem; }}
+
+/* ---------- Pestañas del flujo (Materiales -> Resultados) ---------- */
+[data-testid="stMain"] [data-testid="stTabs"] [role="tablist"] {{
+  position: sticky; top: 0; z-index: 50; background: #fff; gap: 0;
+  box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax);
+  border-bottom: 1px solid var(--mist);
+}}
+[data-testid="stMain"] [data-testid="stTabs"] [role="tab"] {{
+  font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--slate); padding: 1.15rem 1.6rem 1.05rem 0; margin-right: 1.6rem; height: auto;
+}}
+[data-testid="stMain"] [data-testid="stTabs"] [role="tab"] p {{ font-size: 0.8rem; }}
+[data-testid="stMain"] [data-testid="stTabs"] [role="tab"]:hover,
+[data-testid="stMain"] [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ color: var(--graphite); }}
+[data-testid="stMain"] [data-testid="stTabs"] .react-aria-SelectionIndicator {{ background: var(--ember) !important; height: 2px; }}
+[data-testid="stMain"] [data-testid="stTabs"] [role="tabpanel"] {{ padding-top: 0; }}
+
+/* ---------- Resumen en vivo (barra lateral) ---------- */
+.cb-live {{ background: #fff; border: 1px solid var(--mist); border-radius: 6px 0 0 0; margin: 0.9rem 0 0.25rem 0; }}
+.cb-live-head {{ display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.9rem;
+  background: var(--graphite); color: #fff; border-radius: 6px 0 0 0;
+  font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }}
+.cb-live-head .cb-dot {{ width: 7px; height: 7px; background: var(--ember); display: inline-block; }}
+.cb-live-steps {{ display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--mist); }}
+.cb-live-steps div {{ padding: 0.55rem 0.2rem 0.5rem; text-align: center; font-family: var(--mono); font-size: 0.66rem;
+  color: var(--slate); border-left: 1px solid var(--mist); border-top: 2px solid transparent; }}
+.cb-live-steps div:first-child {{ border-left: none; }}
+.cb-live-steps div.done {{ color: var(--graphite); border-top-color: var(--ember); }}
+.cb-live-steps div b {{ display: block; font-weight: 400; font-size: 0.6rem; letter-spacing: 0.06em;
+  text-transform: uppercase; margin-top: 0.15rem; }}
+.cb-live-steps div.done b {{ color: var(--ember); }}
+.cb-live-row {{ display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--mist); font-size: 0.82rem; }}
+.cb-live-row:first-of-type {{ border-top: none; }}
+.cb-live-row .k {{ color: var(--steel); }}
+.cb-live-row .v {{ font-family: var(--mono); color: var(--graphite); white-space: nowrap; }}
+.cb-live-row .v.empty {{ color: #b5b5b5; }}
 
 /* ---------- Pie ---------- */
 .cb-footer {{ display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.5rem 0 0;
@@ -279,13 +311,44 @@ def sidebar_brand(caption):
     st.caption(caption)
 
 
-def steps(items):
-    st.html('<ol class="cb-steps">' + "".join(f"<li>{escape(i)}</li>" for i in items) + "</ol>")
-
-
 def footer(version, repo_url):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
         f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba · '
         f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span></div>'
+    )
+
+
+def live_summary(steps, rows):
+    """Resumen en vivo para la barra lateral.
+
+    steps: [(etiqueta de pestaña "01 · Materiales", completada?)]
+    rows:  [(etiqueta, valor ya formateado o "—")]
+    """
+    steps_html = "".join(
+        f'<div class="{"done" if done else ""}" title="{escape(label.split(" · ")[1])}">'
+        f'{escape(label.split(" · ")[0])}<b>{"listo" if done else "falta"}</b></div>'
+        for label, done in steps
+    )
+    rows_html = "".join(
+        f'<div class="cb-live-row"><span class="k">{escape(k)}</span>'
+        f'<span class="v{" empty" if v == "—" else ""}">{escape(v)}</span></div>'
+        for k, v in rows
+    )
+    st.html(
+        '<div class="cb-live"><div class="cb-live-head"><span>Resumen en vivo</span><span class="cb-dot"></span></div>'
+        f'<div class="cb-live-steps">{steps_html}</div>{rows_html}</div>'
+    )
+
+
+def scroll_to_tabs():
+    """Desplaza la página hasta la barra de pestañas (después de cambiar de paso con un botón)."""
+    st.html(
+        """<script>
+        setTimeout(() => {
+          const tabs = document.querySelector('[data-testid="stMain"] [data-testid="stTabs"]');
+          if (tabs) tabs.scrollIntoView({behavior: "smooth", block: "start"});
+        }, 150);
+        </script>""",
+        unsafe_allow_javascript=True,
     )

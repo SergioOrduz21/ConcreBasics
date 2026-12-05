@@ -62,12 +62,26 @@ FORM_DEFAULTS = {
     "has_added_air": "No",
     "strength_unit": STRENGTH_UNITS[0],
     "strength": 0.0,
+    "tmn_construction": 19.0,
+    "exposure_level": EXPOSURE_LEVELS[0],
+    "water_mode": WATER_MODE_AUTO,
+    "manual_water": 180.0,
 }
+
+FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
+TAB_MATERIALS, TAB_GRADATION, TAB_DESIGN, TAB_RESULTS = FLOW_TABS
 
 for form_Key, default_Value in FORM_DEFAULTS.items():
     st.session_state.setdefault(form_Key, default_Value)
 st.session_state.setdefault("use_example_tables", False)
 st.session_state.setdefault("editor_version", 0)   # changing it resets the gradation editors
+st.session_state.setdefault("flow_tab", TAB_MATERIALS)
+
+
+def go_to(tab):
+    """Cambia de pestaña desde un botón (st.tabs con key guarda la pestaña activa)."""
+    st.session_state["flow_tab"] = tab
+    st.session_state["scroll_to_tabs"] = True
 
 
 def load_example():
@@ -85,6 +99,8 @@ def load_example():
         "has_added_air": "Si" if d["has_added_air"] else "No",
         "strength_unit": d["strength_unit"],
         "strength": d["strength"],
+        "exposure_level": EXPOSURE_LEVELS[0],
+        "water_mode": WATER_MODE_AUTO,
         "use_example_tables": True,
     })
     st.session_state["editor_version"] += 1
@@ -100,12 +116,7 @@ def clear_form():
 
 with st.sidebar:
     style.sidebar_brand("Diseño de mezclas de concreto de peso normal por el método ACI 211.1.")
-    st.markdown("**Cómo usarla**")
-    style.steps([
-        "Ingresa los datos de laboratorio de los agregados.",
-        "Define asentamiento, TMN, aire y resistencia.",
-        "Revisa la dosificación final y descárgala.",
-    ])
+    live_Summary = st.container()   # se llena al final, cuando ya están todos los cálculos
     st.divider()
     st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
 
@@ -124,9 +135,27 @@ with style.hero(
     col_Example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
     col_Clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
 
+# ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
+
+tab_Materials, tab_Gradation, tab_Design, tab_Results = st.tabs(
+    FLOW_TABS, key="flow_tab", on_change="rerun", width="stretch"
+)
+
+
+def step_nav(previous=None, following=None, key=""):
+    """Botones Anterior / Siguiente al pie de cada pestaña."""
+    col_Prev, _, col_Next = st.columns([1, 2, 1])
+    if previous:
+        col_Prev.button(f"← {previous.split(' · ')[1]}", key=f"prev_{key}", on_click=go_to, args=(previous,),
+                        width="stretch")
+    if following:
+        col_Next.button(f"Siguiente: {following.split(' · ')[1]} →", key=f"next_{key}", on_click=go_to,
+                        args=(following,), type="primary", width="stretch")
+
+
 # ---------- DATOS INICIALES - INITIAL DATA ----------
 
-with style.section(1, "Datos iniciales", "Propiedades de laboratorio de los agregados y del cemento."):
+with tab_Materials, style.section(1, "Datos iniciales", "Propiedades de laboratorio de los agregados y del cemento."):
 
     col_Gravel, col_Sand = st.columns(2)
 
@@ -151,21 +180,13 @@ with style.section(1, "Datos iniciales", "Propiedades de laboratorio de los agre
     cement_Density = st.number_input("Densidad del cemento (kg/m³)", min_value=0.0, step=10.0, key="cement_density",
                                      help="Para cemento Portland suele estar alrededor de 3150 kg/m³.")
 
+    step_nav(following=TAB_GRADATION, key="materials")
+
 state = st.session_state
+materials_Ok = min(state.gravel_dry, state.sand_dry, state.sand_mf, state.gravel_muc, state.gravel_dg,
+                   state.sand_df, cement_Density) > 0
 gravel_Sample = LabSample(state.gravel_dry, state.gravel_wet, state.gravel_sss)
 sand_Sample = LabSample(state.sand_dry, state.sand_wet, state.sand_sss)
-
-# ---------- ASENTAMIENTO - SETTLEMENT ----------
-
-with style.section(2, "Asentamiento", "Selecciona el asentamiento según el tipo de estructura y la colocación."):
-    st.table(presentation.settlement_table_view(SETTLEMENT_TABLE))
-
-    selected_Settlement = st.number_input("Asentamiento elegido (cm)", min_value=0.0, max_value=15.0, step=0.1, key="slump_cm")
-
-    selected_Settlement_In = water.slump_cm_to_in(selected_Settlement)
-
-    style.readout("Asentamiento de diseño", selected_Settlement, "cm",
-                  note=f"Equivale a {selected_Settlement_In:.2f} in", decimals=1)
 
 # ---------- TMN - NMAS (NOMINAL MAXIMUM AGGREGATE SIZE) ----------
 
@@ -204,7 +225,7 @@ def show_gradation(title, initial_Mass_Label, initial_Mass_Key, base_Table, edit
 
 
 tmn_Selected = 0
-with style.section(3, "Tamaño máximo nominal (TMN)", "A partir de la granulometría del agregado grueso o del tipo de construcción."):
+with tab_Gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir de la granulometría del agregado grueso o del tipo de construcción."):
 
     tmn_Mode = st.radio(
         "¿Cómo desea calcular el TMN?",
@@ -259,263 +280,364 @@ with style.section(3, "Tamaño máximo nominal (TMN)", "A partir de la granulome
             "TMN Elegido",
             list(STANDARD_SIEVES),
             format_func=lambda mm: presentation.format_standard_sieve(mm, STANDARD_SIEVES),
+            key="tmn_construction",
         )
 
-    if not tmn_Selected:
-        st.warning("Define el TMN para continuar con el diseño.")
-        st.stop()
+    step_nav(previous=TAB_MATERIALS, following=TAB_DESIGN, key="gradation")
 
-# ---------- CONTENIDO DE AIRE - AIR CONTENT ----------
+NEED_TMN = "Define el TMN en la pestaña Granulometría para ver este resultado."
 
-with style.section(4, "Contenido de aire", "Aire atrapado o aire total incluido según el grado de exposición."):
+# ---------- PESTAÑA DISEÑO - DESIGN TAB ----------
 
-    concrete_Air_Mode = st.radio(
-        "¿El concreto tiene aire incluido?",
-        ["Si", "No"],
-        horizontal=True,
-        key="has_added_air",
-    )
-    has_Added_Air = concrete_Air_Mode == "Si"
+with tab_Design:
 
-    # With added air: total air by exposure. Without: trapped air.
-    exposure_Level = EXPOSURE_LEVELS[0]
-    if has_Added_Air:
-        exposure_Level = st.radio(
-            "Grado de exposición",
-            EXPOSURE_LEVELS,
-            horizontal=True
+    # ---------- ASENTAMIENTO - SETTLEMENT ----------
+
+    with style.section(3, "Asentamiento", "Selecciona el asentamiento según el tipo de estructura y la colocación."):
+        st.table(presentation.settlement_table_view(SETTLEMENT_TABLE))
+
+        selected_Settlement = st.number_input("Asentamiento elegido (cm)", min_value=0.0, max_value=15.0, step=0.1, key="slump_cm")
+
+        selected_Settlement_In = water.slump_cm_to_in(selected_Settlement)
+
+        style.readout("Asentamiento de diseño", selected_Settlement, "cm",
+                      note=f"Equivale a {selected_Settlement_In:.2f} in", decimals=1)
+
+
+    # ---------- CONTENIDO DE AIRE - AIR CONTENT ----------
+
+    with style.section(4, "Contenido de aire", "Aire atrapado o aire total incluido según el grado de exposición."):
+
+        concrete_Air_Mode = st.radio(
+            "¿El concreto tiene aire incluido?",
+            ["Si", "No"],
+            horizontal=True,
+            key="has_added_air",
         )
-    percentage_Column, air_Result_Label = air_column(has_Added_Air, exposure_Level)
+        has_Added_Air = concrete_Air_Mode == "Si"
 
-    st.subheader("Contenido aproximado de aire en el concreto para varios grados de exposición")
-
-    st.dataframe(
-        presentation.air_content_table_view(AIR_CONTENT_TABLE),
-        width="stretch",
-        hide_index=True
-    )
-
-    # Air always uses the TMN defined above (same value as the rest of the design)
-    air = get_air_content(tmn_Selected, percentage_Column)
-    decimals = 2 if air.exact else 3
-
-    style.readout(
-        f"{'Porcentaje' if air.exact else 'Porcentaje estimado'} de {air_Result_Label}",
-        air.percentage, "%", decimals=decimals,
-        note=(f"TMN = {tmn_Selected:g} mm · {air.volume:.{decimals + 2}f} m³ aire/m³ ccto · "
-              + ("valor exacto de la tabla" if air.exact else "interpolación lineal en la tabla")),
-    )
-
-# ---------- CANTIDAD DE AGUA - WATER CONTENT ----------
-
-with style.section(5, "Agua de mezcla", "Interpolada en la tabla ACI según asentamiento y TMN, o ingresada a mano."):
-
-    water_Table_Selected = water.water_table(has_Added_Air)
-
-    st.subheader("Agua de mezcla (kg/m³) según asentamiento y TMN")
-
-    st.dataframe(
-        presentation.water_table_view(water_Table_Selected, has_Added_Air),
-        width="stretch",
-        hide_index=True
-    )
-
-    # Water from the previously selected settlement and TMN
-    water_Interpolated = water.get_water_content(selected_Settlement, tmn_Selected, water_Table_Selected)
-
-    water_Mode = st.radio(
-        "Cantidad de agua de mezcla",
-        [WATER_MODE_AUTO, WATER_MODE_MANUAL],
-        horizontal=True
-    )
-
-    manual_Water = None   # None = the design uses the table value
-
-    if water_Mode == WATER_MODE_AUTO:
-        if water_Interpolated is None:
-            st.warning(
-                "No hay dato de agua para ese asentamiento y TMN (fuera del rango de la tabla). "
-                "Puedes cambiar a modo Manual para ingresarla."
+        # With added air: total air by exposure. Without: trapped air.
+        exposure_Level = EXPOSURE_LEVELS[0]
+        if has_Added_Air:
+            exposure_Level = st.radio(
+                "Grado de exposición",
+                EXPOSURE_LEVELS,
+                horizontal=True,
+                key="exposure_level",
             )
-            st.stop()
-        style.readout("Agua de mezcla", water_Interpolated, "kg/m³", decimals=1,
-                      note=f"Asentamiento {selected_Settlement:g} cm · TMN {tmn_Selected:g} mm")
+        percentage_Column, air_Result_Label = air_column(has_Added_Air, exposure_Level)
 
-    else:
-        # Default is the interpolated value (if any), adjustable
-        manual_Water = st.number_input(
-            "Agua de mezcla (kg/m³)",
-            min_value=0.0,
-            value=round(water_Interpolated, 1) if water_Interpolated is not None else 180.0,
-            step=1.0
+        st.subheader("Contenido aproximado de aire en el concreto para varios grados de exposición")
+
+        st.dataframe(
+            presentation.air_content_table_view(AIR_CONTENT_TABLE),
+            width="stretch",
+            hide_index=True
         )
-        style.readout("Agua de mezcla (manual)", manual_Water, "kg/m³", decimals=1)
 
-# ---------- RELACION AGUA CEMENTO - WATER/CEMENT RATIO ----------
+        # Air always uses the TMN defined above (same value as the rest of the design)
+        air = get_air_content(tmn_Selected, percentage_Column) if tmn_Selected else None
 
-with style.section(6, "Relación agua/cemento", "Según la resistencia a la compresión f'c especificada."):
+        if air is None:
+            st.info(NEED_TMN)
+        else:
+            decimals = 2 if air.exact else 3
+            style.readout(
+                f"{'Porcentaje' if air.exact else 'Porcentaje estimado'} de {air_Result_Label}",
+                air.percentage, "%", decimals=decimals,
+                note=(f"TMN = {tmn_Selected:g} mm · {air.volume:.{decimals + 2}f} m³ aire/m³ ccto · "
+                      + ("valor exacto de la tabla" if air.exact else "interpolación lineal en la tabla")),
+            )
 
-    concrete_Strength_Mode = st.radio(
-        "Unidades de resistencia",
-        STRENGTH_UNITS,
-        horizontal=True,
-        key="strength_unit",
-    )
+    # ---------- CANTIDAD DE AGUA - WATER CONTENT ----------
 
-    fc_Concrete_Strength = st.number_input(
-        f"Resistencia a la compresión f'c ({concrete_Strength_Mode})",
-        min_value=0.0,
-        step=STRENGTH_STEPS[concrete_Strength_Mode],
-        key="strength",
-    )
+    with style.section(5, "Agua de mezcla", "Interpolada en la tabla ACI según asentamiento y TMN, o ingresada a mano."):
 
-    concrete_Strength_DataFrame = water_cement_ratio_table(concrete_Strength_Mode)
+        water_Table_Selected = water.water_table(has_Added_Air)
 
-    st.dataframe(
-        concrete_Strength_DataFrame,
-        width="stretch",
-        hide_index=True
-    )
+        st.subheader("Agua de mezcla (kg/m³) según asentamiento y TMN")
 
-    water_Cement_Ratio = cement.get_water_cement_ratio(
-        fc_Concrete_Strength,
-        has_Added_Air,
-        concrete_Strength_DataFrame
-    )
+        st.dataframe(
+            presentation.water_table_view(water_Table_Selected, has_Added_Air),
+            width="stretch",
+            hide_index=True
+        )
 
-    if water_Cement_Ratio is None:
-        st.warning("La resistencia está fuera del rango de la tabla, no se puede obtener la relación a/c.")
-        st.stop()
+        # Water from the previously selected settlement and TMN
+        water_Interpolated = (water.get_water_content(selected_Settlement, tmn_Selected, water_Table_Selected)
+                              if tmn_Selected else None)
 
-    air_Label = "con aire" if has_Added_Air else "sin aire"
-    style.readout(f"Relación a/c ({air_Label})", water_Cement_Ratio, decimals=3,
-                  note=f"f'c = {fc_Concrete_Strength:g} {concrete_Strength_Mode}")
+        water_Mode = st.radio(
+            "Cantidad de agua de mezcla",
+            [WATER_MODE_AUTO, WATER_MODE_MANUAL],
+            horizontal=True,
+            key="water_mode",
+        )
+
+        manual_Water = None   # None = the design uses the table value
+        water_Ok = False
+
+        if water_Mode == WATER_MODE_AUTO:
+            if not tmn_Selected:
+                st.info(NEED_TMN)
+            elif water_Interpolated is None:
+                st.warning(
+                    "No hay dato de agua para ese asentamiento y TMN (fuera del rango de la tabla). "
+                    "Puedes cambiar a modo Manual para ingresarla."
+                )
+            else:
+                water_Ok = True
+                style.readout("Agua de mezcla", water_Interpolated, "kg/m³", decimals=1,
+                              note=f"Asentamiento {selected_Settlement:g} cm · TMN {tmn_Selected:g} mm")
+
+        else:
+            # Manual value, adjustable (starts at 180 kg/m³)
+            manual_Water = st.number_input("Agua de mezcla (kg/m³)", min_value=0.0, step=1.0, key="manual_water")
+            if water_Interpolated is not None:
+                st.caption(f"Valor de la tabla para estos datos: {water_Interpolated:.1f} kg/m³")
+            water_Ok = manual_Water > 0
+            style.readout("Agua de mezcla (manual)", manual_Water, "kg/m³", decimals=1)
+
+    # ---------- RELACION AGUA CEMENTO - WATER/CEMENT RATIO ----------
+
+    with style.section(6, "Relación agua/cemento", "Según la resistencia a la compresión f'c especificada."):
+
+        concrete_Strength_Mode = st.radio(
+            "Unidades de resistencia",
+            STRENGTH_UNITS,
+            horizontal=True,
+            key="strength_unit",
+        )
+
+        fc_Concrete_Strength = st.number_input(
+            f"Resistencia a la compresión f'c ({concrete_Strength_Mode})",
+            min_value=0.0,
+            step=STRENGTH_STEPS[concrete_Strength_Mode],
+            key="strength",
+        )
+
+        concrete_Strength_DataFrame = water_cement_ratio_table(concrete_Strength_Mode)
+
+        st.dataframe(
+            concrete_Strength_DataFrame,
+            width="stretch",
+            hide_index=True
+        )
+
+        water_Cement_Ratio = cement.get_water_cement_ratio(
+            fc_Concrete_Strength,
+            has_Added_Air,
+            concrete_Strength_DataFrame
+        )
+
+        if water_Cement_Ratio is None:
+            if fc_Concrete_Strength > 0:
+                st.warning("La resistencia está fuera del rango de la tabla, no se puede obtener la relación a/c.")
+            else:
+                st.info("Ingresa la resistencia f'c para obtener la relación a/c.")
+        else:
+            air_Label = "con aire" if has_Added_Air else "sin aire"
+            style.readout(f"Relación a/c ({air_Label})", water_Cement_Ratio, decimals=3,
+                          note=f"f'c = {fc_Concrete_Strength:g} {concrete_Strength_Mode}")
+
+        step_nav(previous=TAB_GRADATION, following=TAB_RESULTS, key="design")
+
 
 # ---------- DISEÑO COMPLETO - FULL DESIGN (core.mix_design) ----------
 
-try:
-    result = design_mix(MixDesignInputs(
-        slump_cm=selected_Settlement,
-        tmn_mm=tmn_Selected,
-        has_added_air=has_Added_Air,
-        exposure_level=exposure_Level,
-        water_content=manual_Water,
-        strength=fc_Concrete_Strength,
-        strength_unit=concrete_Strength_Mode,
-        cement_density=cement_Density,
-        sand_mf=state.sand_mf,
-        gravel_muc=state.gravel_muc,
-        gravel_dg=state.gravel_dg,
-        sand_df=state.sand_df,
-        gravel_sample=gravel_Sample,
-        sand_sample=sand_Sample,
-    ))
-except MixDesignError as error:
-    st.warning(f"{error} Completa o revisa los datos iniciales para ver el resto del diseño.")
-    st.stop()
+design_Ok = bool(tmn_Selected) and water_Ok and water_Cement_Ratio is not None
+result, design_Error = None, None
 
-# ---------- CONTENIDO DE CEMENTO - CEMENT CONTENT ----------
+if materials_Ok and design_Ok:
+    try:
+        result = design_mix(MixDesignInputs(
+            slump_cm=selected_Settlement,
+            tmn_mm=tmn_Selected,
+            has_added_air=has_Added_Air,
+            exposure_level=exposure_Level,
+            water_content=manual_Water,
+            strength=fc_Concrete_Strength,
+            strength_unit=concrete_Strength_Mode,
+            cement_density=cement_Density,
+            sand_mf=state.sand_mf,
+            gravel_muc=state.gravel_muc,
+            gravel_dg=state.gravel_dg,
+            sand_df=state.sand_df,
+            gravel_sample=gravel_Sample,
+            sand_sample=sand_Sample,
+        ))
+    except MixDesignError as error:
+        design_Error = str(error)
 
-with style.section(7, "Cemento", "Contenido de cemento a partir del agua y la relación a/c."):
+# ---------- RESULTADOS - RESULTS ----------
 
-    st.write("Cemento = agua de mezcla ÷ relación a/c; su volumen = peso ÷ densidad del cemento.")
-    style.spec_sheet("Contenido de cemento", [
-        ("Agua de mezcla", result.water_content, "kg/m³", 1),
-        ("Relación agua/cemento", result.water_cement_ratio, "", 3),
-        ("Cemento necesario", result.cement_weight, "kg/m³", 0),
-        ("Volumen de cemento", result.cement_vol, "m³/m³", 4),
-    ], code="C-01")
 
-# ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
+def show_results(result):
+    """Secciones 7 a 10: cemento, agregados, corrección por humedad y dosificación final."""
+    # ---------- CONTENIDO DE CEMENTO - CEMENT CONTENT ----------
 
-with style.section(8, "Agregado grueso", "Volumen y peso de grava con la relación b/b0 de la tabla ACI."):
+    with style.section(7, "Cemento", "Contenido de cemento a partir del agua y la relación a/c."):
 
-    st.subheader("Relación b/b0 para diferentes módulos de finura MF de la arena")
+        st.write("Cemento = agua de mezcla ÷ relación a/c; su volumen = peso ÷ densidad del cemento.")
+        style.spec_sheet("Contenido de cemento", [
+            ("Agua de mezcla", result.water_content, "kg/m³", 1),
+            ("Relación agua/cemento", result.water_cement_ratio, "", 3),
+            ("Cemento necesario", result.cement_weight, "kg/m³", 0),
+            ("Volumen de cemento", result.cement_vol, "m³/m³", 4),
+        ], code="C-01")
 
-    st.table(COARSE_AGGREGATE_FACTOR_TABLE)
+    # ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
 
-    style.spec_sheet("Agregado grueso", [
-        ("Relación b/b0 (tabla)", result.coarse_factor, "", 3),
-        ("b0 = MUC / dg", result.b0, "", 4),
-        ("Volumen  b = (b/b0)·b0", result.gravel_vol, "m³/m³", 4),
-        ("Peso  W = b·dg", result.gravel_weight, "kg/m³", 0),
-    ], code="G-01")
+    with style.section(8, "Agregado grueso", "Volumen y peso de grava con la relación b/b0 de la tabla ACI."):
 
-# ---------- CANTIDAD DE ARENA - SAND CONTENT ----------
+        st.subheader("Relación b/b0 para diferentes módulos de finura MF de la arena")
 
-with style.section(9, "Agregado fino", "Volumen restante hasta completar 1 m³ de concreto."):
+        st.table(COARSE_AGGREGATE_FACTOR_TABLE)
 
-    st.write("El volumen de agregado fino es la diferencia entre 1 m³ y la suma de los demás volúmenes del diseño.")
-    style.spec_sheet("Agregado fino", [
-        ("Volumen de agregado fino", result.sand_vol, "m³/m³", 4),
-        ("Peso de agregado fino", result.sand_weight, "kg/m³", 0),
-    ], code="F-01")
+        style.spec_sheet("Agregado grueso", [
+            ("Relación b/b0 (tabla)", result.coarse_factor, "", 3),
+            ("b0 = MUC / dg", result.b0, "", 4),
+            ("Volumen  b = (b/b0)·b0", result.gravel_vol, "m³/m³", 4),
+            ("Peso  W = b·dg", result.gravel_weight, "kg/m³", 0),
+        ], code="G-01")
 
-# ---------- CORRECCION POR HUMEDAD - MOISTURE ADJUSTMENT ----------
+    # ---------- CANTIDAD DE ARENA - SAND CONTENT ----------
 
-with style.section(10, "Corrección por humedad y dosificación final", "Ajuste del agua y de los pesos por la humedad y absorción de los agregados."):
+    with style.section(9, "Agregado fino", "Volumen restante hasta completar 1 m³ de concreto."):
 
-    for message in result.warnings:
-        st.warning(message)
+        st.write("El volumen de agregado fino es la diferencia entre 1 m³ y la suma de los demás volúmenes del diseño.")
+        style.spec_sheet("Agregado fino", [
+            ("Volumen de agregado fino", result.sand_vol, "m³/m³", 4),
+            ("Peso de agregado fino", result.sand_weight, "kg/m³", 0),
+        ], code="F-01")
 
-    correction = result.correction
+    # ---------- CORRECCION POR HUMEDAD - MOISTURE ADJUSTMENT ----------
 
-    st.subheader("Corrección por humedad de los agregados")
+    with style.section(10, "Corrección por humedad y dosificación final", "Ajuste del agua y de los pesos por la humedad y absorción de los agregados."):
 
-    col1, col2 = st.columns(2)
+        for message in result.warnings:
+            st.warning(message)
 
-    for column, title, aggregate in (
-        (col1, "Agregado grueso", correction.gravel),
-        (col2, "Agregado fino", correction.sand),
-    ):
-        with column:
-            style.spec_sheet(title, [
-                ("Humedad", aggregate.moisture * 100, "%", 2),
-                ("Absorción", aggregate.absorption * 100, "%", 2),
-                ("Peso húmedo de diseño", aggregate.wet_weight_mix, "kg/m³", 2),
-                ("Corrección de agua", f"{aggregate.water_correction:+.2f}", "kg/m³", 2),
-            ], code="H-01" if aggregate is correction.gravel else "H-02")
+        correction = result.correction
 
-    style.readout("Corrección total de agua", f"{correction.total_water_correction:+.2f}", "kg/m³")
+        st.subheader("Corrección por humedad de los agregados")
 
-    # ---------- DOSIFICACION FINAL - FINAL BATCHING ----------
+        col1, col2 = st.columns(2)
 
-    st.subheader("Dosificación final corregida")
+        for column, title, aggregate in (
+            (col1, "Agregado grueso", correction.gravel),
+            (col2, "Agregado fino", correction.sand),
+        ):
+            with column:
+                style.spec_sheet(title, [
+                    ("Humedad", aggregate.moisture * 100, "%", 2),
+                    ("Absorción", aggregate.absorption * 100, "%", 2),
+                    ("Peso húmedo de diseño", aggregate.wet_weight_mix, "kg/m³", 2),
+                    ("Corrección de agua", f"{aggregate.water_correction:+.2f}", "kg/m³", 2),
+                ], code="H-01" if aggregate is correction.gravel else "H-02")
 
-    style.stat_grid([
-        ("01", "Cemento", result.cement_weight, "kg/m³", 2),
-        ("02", "Grava húmeda", correction.gravel.wet_weight_mix, "kg/m³", 2),
-        ("03", "Arena húmeda", correction.sand.wet_weight_mix, "kg/m³", 2),
-        ("04", "Agua corregida", correction.corrected_water, "kg/m³", 2),
-    ])
+        style.readout("Corrección total de agua", f"{correction.total_water_correction:+.2f}", "kg/m³")
 
-    st.caption(
-        "Las masas húmedas son las cantidades de agregado que "
-        "se deben dosificar. El agua corregida es la cantidad "
-        "que se añade, considerando el agua aportada o absorbida "
-        "por los agregados."
+        # ---------- DOSIFICACION FINAL - FINAL BATCHING ----------
+
+        st.subheader("Dosificación final corregida")
+
+        style.stat_grid([
+            ("01", "Cemento", result.cement_weight, "kg/m³", 2),
+            ("02", "Grava húmeda", correction.gravel.wet_weight_mix, "kg/m³", 2),
+            ("03", "Arena húmeda", correction.sand.wet_weight_mix, "kg/m³", 2),
+            ("04", "Agua corregida", correction.corrected_water, "kg/m³", 2),
+        ])
+
+        st.caption(
+            "Las masas húmedas son las cantidades de agregado que "
+            "se deben dosificar. El agua corregida es la cantidad "
+            "que se añade, considerando el agua aportada o absorbida "
+            "por los agregados."
+        )
+
+        # ---------- TABLA RESUMEN - SUMMARY TABLE ----------
+
+        st.subheader("Tabla resumen de dosificación por 1 m³")
+
+        st.dataframe(
+            result.summary,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                column: st.column_config.NumberColumn(format="%.4f" if "Volumen" in column else "%.2f")
+                for column in result.summary.columns if column != "Material"
+            },
+        )
+
+        st.download_button(
+            label="Descargar tabla de dosificación (CSV)",
+            data=summary_to_csv(result.summary),
+            file_name=CSV_FILE_NAME,
+            mime="text/csv"
+        )
+
+
+def show_pending():
+    """Qué falta para completar el diseño, con atajos a cada pestaña."""
+    with style.section(7, "Resultados", "La dosificación aparece aquí cuando el diseño está completo."):
+        if design_Error:
+            st.warning(f"{design_Error} Revisa los datos para ver el resto del diseño.")
+        pending = [
+            (TAB_MATERIALS, "Completa los datos de laboratorio de los agregados y del cemento.", materials_Ok),
+            (TAB_GRADATION, "Define el tamaño máximo nominal (TMN).", bool(tmn_Selected)),
+            (TAB_DESIGN, "Define el agua de mezcla y una resistencia f'c dentro de la tabla.", design_Ok),
+        ]
+        for tab, text, done in pending:
+            col_Text, col_Go = st.columns([4, 1], vertical_alignment="center")
+            col_Text.markdown(f"{'✅' if done else '⬜'}  **{tab.split(' · ')[1]}:** {text}")
+            if not done:
+                col_Go.button("Ir →", key=f"goto_{tab}", on_click=go_to, args=(tab,), width="stretch")
+        st.caption("¿Solo quieres explorar? Pulsa **Cargar datos de ejemplo** en la cabecera.")
+
+
+with tab_Results:
+    if result is not None:
+        show_results(result)
+    else:
+        show_pending()
+    step_nav(previous=TAB_DESIGN, key="results")
+
+# ---------- RESUMEN EN VIVO - LIVE SUMMARY (barra lateral) ----------
+
+
+def _value(value, decimals, unit=""):
+    return "—" if value is None else f"{value:,.{decimals}f}{(' ' + unit) if unit else ''}"
+
+
+air_Percentage = result.air_percentage if result else (air.percentage if air else None)
+water_Value = result.water_content if result else (
+    manual_Water if water_Mode == WATER_MODE_MANUAL else water_Interpolated)
+
+with live_Summary:
+    style.live_summary(
+        steps=[
+            (TAB_MATERIALS, materials_Ok),
+            (TAB_GRADATION, bool(tmn_Selected)),
+            (TAB_DESIGN, design_Ok),
+            (TAB_RESULTS, result is not None),
+        ],
+        rows=[
+            ("Asentamiento", f"{selected_Settlement:g} cm" if selected_Settlement else "—"),
+            ("TMN", f"{tmn_Selected:g} mm" if tmn_Selected else "—"),
+            ("Aire", _value(air_Percentage, 2, "%")),
+            ("Agua de mezcla", _value(water_Value, 1, "kg/m³")),
+            ("Relación a/c", _value(water_Cement_Ratio, 3)),
+            ("Cemento", _value(result.cement_weight if result else None, 0, "kg/m³")),
+            ("Grava húmeda", _value(result.correction.gravel.wet_weight_mix if result else None, 0, "kg/m³")),
+            ("Arena húmeda", _value(result.correction.sand.wet_weight_mix if result else None, 0, "kg/m³")),
+            ("Agua corregida", _value(result.correction.corrected_water if result else None, 1, "kg/m³")),
+        ],
     )
 
-    # ---------- TABLA RESUMEN - SUMMARY TABLE ----------
-
-    st.subheader("Tabla resumen de dosificación por 1 m³")
-
-    st.dataframe(
-        result.summary,
-        width="stretch",
-        hide_index=True,
-        column_config={
-            column: st.column_config.NumberColumn(format="%.4f" if "Volumen" in column else "%.2f")
-            for column in result.summary.columns if column != "Material"
-        },
-    )
-
-    st.download_button(
-        label="Descargar tabla de dosificación (CSV)",
-        data=summary_to_csv(result.summary),
-        file_name=CSV_FILE_NAME,
-        mime="text/csv"
-    )
+# Tras un botón Anterior / Siguiente, sube hasta la barra de pestañas
+if st.session_state.pop("scroll_to_tabs", False):
+    style.scroll_to_tabs()
 
 # ---------- PIE DE PAGINA - FOOTER ----------
 

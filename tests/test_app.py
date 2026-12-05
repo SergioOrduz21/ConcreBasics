@@ -26,3 +26,15 @@ def test_example_data_produces_full_design():
     assert not at.error
     # La dosificación final y su descarga solo aparecen si el diseño se completó
     assert any(d.proto.label == "Descargar tabla de dosificación (CSV)" for d in at.get("download_button"))
+
+
+def test_flow_is_split_in_four_tabs():
+    at = run_app()
+    assert [t.label for t in at.tabs] == ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
+
+
+def test_empty_form_shows_pending_steps_instead_of_stopping():
+    at = run_app()
+    # Sin datos ya no se corta la página: la pestaña Resultados lista lo que falta con atajos
+    assert sum(b.label == "Ir →" for b in at.button) == 3
+    assert any(b.label.startswith("Siguiente:") for b in at.button)
