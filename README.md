@@ -6,8 +6,11 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B?logo=streamlit&logoColor=white)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
+[![Abrir en Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/)
 
 ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica estándar del comité 211 del ACI. A partir de los ensayos de laboratorio de los agregados calcula, paso a paso, las cantidades de cemento, agua, agregado grueso y agregado fino por metro cúbico, y las corrige por humedad y absorción.
+
+**👉 Pruébala en línea: [abrir ConcreBasics en Streamlit Cloud](https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/)** (sin instalar nada).
 
 ![Datos iniciales](docs/captura-datos.png)
 
@@ -96,7 +99,9 @@ Incluye pruebas de la lógica (`tests/test_core.py`) y pruebas de humo de la int
 
 ## Publicación en Streamlit Community Cloud
 
-El repositorio ya está listo para publicarse tal cual (`requirements.txt` y `.streamlit/config.toml` en la raíz):
+La versión pública está en https://concrebasics-g3iahk6d97touiwkgtgjt8.streamlit.app/.
+
+Para publicar tu propia copia (por ejemplo, desde un *fork*), el repositorio ya está listo para publicarse tal cual (`requirements.txt` y `.streamlit/config.toml` en la raíz):
 
 1. Entra a [share.streamlit.io](https://share.streamlit.io) con tu cuenta de GitHub.
 2. **Create app** → **Deploy a public app from GitHub**.
