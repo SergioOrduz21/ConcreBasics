@@ -55,7 +55,8 @@ def test_water_cement_ratio():
 
 
 def test_coarse_factor_bilinear():
-    assert aggregates.get_coarse_aggregate_factor(19.0, 2.8) == pytest.approx(0.61)
+    assert aggregates.get_coarse_aggregate_factor(19.0, 2.8) == pytest.approx(0.62)   # ACI 211.1 tabla 6.3.6
+    assert aggregates.get_coarse_aggregate_factor(25.0, 2.7) == pytest.approx(0.68)
     assert aggregates.get_coarse_aggregate_factor(19.0, 1.0) is None
 
 
@@ -84,9 +85,9 @@ def test_design_mix_matches_streamlit_app():
     # Same inputs as the Streamlit app scenario with its defaults: added air, "Suave"
     # exposure, air computed for 3/8" = 9.51 mm.
     result = design_mix(MixDesignInputs(**BASE, has_added_air=True, exposure_level="Suave", air_size_mm=9.51))
-    assert result.correction.gravel.wet_weight_mix == pytest.approx(995.52, abs=0.005)
-    assert result.correction.sand.wet_weight_mix == pytest.approx(749.39, abs=0.005)
-    assert result.correction.corrected_water == pytest.approx(180.67, abs=0.005)
+    assert result.correction.gravel.wet_weight_mix == pytest.approx(1011.84, abs=0.005)
+    assert result.correction.sand.wet_weight_mix == pytest.approx(733.31, abs=0.005)
+    assert result.correction.corrected_water == pytest.approx(180.89, abs=0.005)
     assert result.summary["Volumen (m³/m³)"].sum() == pytest.approx(1.0)
     assert list(result.summary["Material"]) == ["Cemento", "Agregado grueso", "Agregado fino", "Agua", "Aire"]
 
@@ -234,3 +235,24 @@ def test_design_json_round_trip_and_validation():
 def test_fill_and_read_retained_weights():
     table = gradation.fill_retained(gradation.empty_gravel_table(), {'3/4"': 80.0, "No existe": 5.0})
     assert gradation.retained_weights(table) == {'3/4"': 80.0}
+
+
+def test_typical_range_warnings():
+    from core.examples import EXAMPLE_MATERIALS
+    from core.validation import check_typical_ranges, gradation_difference_ok
+
+    m = EXAMPLE_MATERIALS
+    fields = {k: m[k] for k in ("sand_mf", "gravel_muc", "gravel_dg", "sand_df", "cement_density")}
+    # Los datos de ejemplo están dentro de lo típico
+    assert check_typical_ranges({**fields, "slump_cm": 7.5}, m["gravel_sample"], m["sand_sample"]) == []
+
+    # MF de 5, asentamiento de 14 cm y una arena con 30 % de humedad
+    warnings = check_typical_ranges({**fields, "sand_mf": 5.0, "slump_cm": 14.0},
+                                    sand_sample=LabSample(dry_weight=500, wet_weight=650, sss_weight=510))
+    assert {w.field for w in warnings} == {"sand_mf", "slump_cm", "sand_moisture"}
+    assert "alto" in next(w for w in warnings if w.field == "sand_mf").message
+
+    # Campos en cero (sin capturar) no generan avisos
+    assert check_typical_ranges({"sand_mf": 0.0, "gravel_dg": 0.0}) == []
+
+    assert gradation_difference_ok(0.25) and not gradation_difference_ok(-0.4)
