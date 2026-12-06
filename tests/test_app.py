@@ -86,3 +86,21 @@ def test_example_data_offers_pdf_report():
 def test_sidebar_offers_saving_the_design():
     at = run_app()
     assert any(d.proto.label == "Guardar diseño (JSON)" for d in at.get("download_button"))
+
+
+def test_methodology_page_renders_reference_tables():
+    at = run_app()
+    at.switch_page("pages/metodologia.py").run()
+    assert not at.exception
+    titles = [s.value for s in at.subheader]
+    assert sum(t.startswith("Tabla ") for t in titles) == 7
+
+
+def test_form_data_survives_a_visit_to_the_methodology_page():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.switch_page("pages/metodologia.py").run()
+    at.switch_page("app.py").run()
+    assert not at.exception
+    assert at.session_state["strength"] == 28.0
+    assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))

@@ -17,6 +17,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 ## Características
 
 - **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
+- **Página de metodología:** el método, cada paso con su fórmula, las 7 tablas de referencia que usa el cálculo, supuestos, limitaciones y aviso de responsabilidad.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
 - **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica interactiva (zoom y valores por tamiz) y el TMN calculado automáticamente.
 - **Guardar y cargar diseños** en un archivo JSON desde la barra lateral, para retomarlos después o compartirlos.
@@ -58,9 +59,11 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 
 ```
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
+pages/metodologia.py  Página de metodología y tablas de referencia
 .streamlit/         Tema de Streamlit (colores, fuentes, esquinas)
 ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
 ui/charts.py        Gráficas interactivas (Altair) para la pantalla
+ui/state.py         Conserva los datos del formulario al cambiar de página
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
