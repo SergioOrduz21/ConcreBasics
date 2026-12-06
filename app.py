@@ -17,6 +17,7 @@ from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
 from core.report import build_report
+from core.validation import check_typical_ranges, gradation_difference_ok
 from core.summary import CSV_FILE_NAME, summary_to_csv
 from core.tables import (
     AIR_CONTENT_TABLE,
@@ -196,6 +197,11 @@ def step_nav(previous=None, following=None, key=""):
                         args=(following,), type="primary", width="stretch")
 
 
+def show_range_warnings(warnings):
+    for warning in warnings:
+        st.warning(warning.message, icon=":material/rule:")
+
+
 # ---------- DATOS INICIALES - INITIAL DATA ----------
 
 with tab_materials, style.section(1, "Datos iniciales", "Propiedades de laboratorio de los agregados y del cemento."):
@@ -223,6 +229,19 @@ with tab_materials, style.section(1, "Datos iniciales", "Propiedades de laborato
     cement_density = st.number_input("Densidad del cemento (kg/m³)", min_value=0.0, step=10.0, key="cement_density",
                                      help="Para cemento Portland suele estar alrededor de 3150 kg/m³.")
 
+    # Revisión de rangos típicos (avisos, no bloquean el diseño)
+    range_warnings = check_typical_ranges(
+        {key: st.session_state[key]
+         for key in ("sand_mf", "gravel_muc", "gravel_dg", "sand_df", "cement_density", "slump_cm")},
+        LabSample(st.session_state.gravel_dry, st.session_state.gravel_wet, st.session_state.gravel_sss),
+        LabSample(st.session_state.sand_dry, st.session_state.sand_wet, st.session_state.sand_sss),
+    )
+    material_warnings = [w for w in range_warnings if w.field != "slump_cm"]
+    if material_warnings:
+        st.subheader("Revisión de rangos típicos")
+        show_range_warnings(material_warnings)
+        st.caption("Son avisos, no errores: el diseño se calcula igual. Revisa digitación y unidades.")
+
     step_nav(following=TAB_GRADATION, key="materials")
 
 state = st.session_state
@@ -230,6 +249,7 @@ materials_ok = min(state.gravel_dry, state.sand_dry, state.sand_mf, state.gravel
                    state.sand_df, cement_density) > 0
 gravel_sample = LabSample(state.gravel_dry, state.gravel_wet, state.gravel_sss)
 sand_sample = LabSample(state.sand_dry, state.sand_wet, state.sand_sss)
+
 
 # ---------- TMN - NMAS (NOMINAL MAXIMUM AGGREGATE SIZE) ----------
 
@@ -260,7 +280,12 @@ def show_gradation(title, initial_mass_label, initial_mass_key, base_table, edit
 
         if initial_mass > 0:
             difference = gradation.mass_difference_percent(initial_mass, total)
-            st.caption(f"Total retenido: {total:.1f} g | Diferencia vs. masa inicial: {difference:.2f} %")
+            text = f"Total retenido: {total:.1f} g | Diferencia vs. masa inicial: {difference:.2f} %"
+            if gradation_difference_ok(difference):
+                st.caption(text)
+            else:
+                st.warning(f"{text}. Supera el ±0.3 % admisible (INV-E-213): revisa los pesos o repite el tamizado.",
+                           icon=":material/rule:")
 
         # Grading curve
         st.altair_chart(charts.gradation_chart(percentages_table), width="stretch")
@@ -352,6 +377,7 @@ with tab_design:
 
         style.readout("Asentamiento de diseño", slump_cm, "cm",
                       note=f"Equivale a {slump_in:.2f} in", decimals=1)
+        show_range_warnings([w for w in range_warnings if w.field == "slump_cm"])
 
 
     # ---------- CONTENIDO DE AIRE - AIR CONTENT ----------
@@ -568,6 +594,7 @@ def show_results(result):
 
         for message in result.warnings:
             st.warning(message)
+        show_range_warnings(range_warnings)
 
         correction = result.correction
 
@@ -811,6 +838,7 @@ with live_summary:
             ("Agua corregida", _value(result.correction.corrected_water if result else None, 1, "kg/m³")),
             ("Proporción", field_batch.proportion_text() if field_batch else "—"),
             ("Bultos por m³", _value(field_batch.bags_per_m3 if field_batch else None, 2)),
+            ("Datos fuera de rango", str(len(range_warnings)) if range_warnings else "ninguno"),
         ],
     )
 
