@@ -32,7 +32,7 @@ from core.tables import (
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
 )
-from ui import charts, history_store, style
+from ui import charts, history_store, state as form_state, style
 
 REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
 
@@ -89,6 +89,7 @@ st.session_state.setdefault("sand_retained", {})
 st.session_state.setdefault("design_file_message", None)
 st.session_state.setdefault("editor_version", 0)   # changing it resets the gradation editors
 st.session_state.setdefault("flow_tab", TAB_MATERIALS)
+form_state.register_form_keys([*FORM_DEFAULTS, "flow_tab"])   # para conservarlos al cambiar de página
 
 
 def go_to(tab):
@@ -165,6 +166,7 @@ with st.sidebar:
     design_file_box = st.container()   # guardar / cargar diseño (también al final)
     history_box = st.container()       # historial de diseños en el navegador (también al final)
     st.divider()
+    st.page_link("pages/metodologia.py", label="Metodología y tablas de referencia", icon=":material/menu_book:")
     st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
 
 # ---------- CABECERA - HERO ----------
@@ -178,9 +180,10 @@ with style.hero(
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
            ("Salida", "Informe PDF · CSV")],
 ):
-    col_example, col_clear, _ = st.columns([1.3, 1.1, 3])
+    col_example, col_clear, col_method, _ = st.columns([1.3, 1.1, 1.1, 1.9])
     col_example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
     col_clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
+    col_method.page_link("pages/metodologia.py", label="Metodología →", width="stretch")
 
 # ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
 
@@ -312,6 +315,8 @@ with tab_gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir 
 
         gravel_retained_now = gradation.retained_weights(gravel_table)
         sand_retained_now = gradation.retained_weights(sand_table)
+        # Base de los editores = lo capturado, para no perderlo al visitar otra página
+        st.session_state.gravel_retained, st.session_state.sand_retained = gravel_retained_now, sand_retained_now
 
         # ---------- RESULTADO TMN - TMN RESULT ----------
 

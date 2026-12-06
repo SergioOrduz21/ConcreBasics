@@ -95,3 +95,21 @@ def test_history_panel_renders_in_sidebar():
     next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
     next(b for b in at.sidebar.button if b.label == "Guardar en el historial").click().run()
     assert not at.exception
+
+
+def test_methodology_page_renders_reference_tables():
+    at = run_app()
+    at.switch_page("pages/metodologia.py").run()
+    assert not at.exception
+    titles = [s.value for s in at.subheader]
+    assert sum(t.startswith("Tabla ") for t in titles) == 7
+
+
+def test_form_data_survives_a_visit_to_the_methodology_page():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.switch_page("pages/metodologia.py").run()
+    at.switch_page("app.py").run()
+    assert not at.exception
+    assert at.session_state["strength"] == 28.0
+    assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))
