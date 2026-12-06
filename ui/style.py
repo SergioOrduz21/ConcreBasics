@@ -41,6 +41,18 @@ _CSS = f"""
 /* ---------- Lienzo ---------- */
 .block-container {{ max-width: 1200px; padding-top: 0 !important; padding-bottom: 4rem; }}
 [data-testid="stHeader"] {{ background: transparent; }}
+/* La cabecera de Streamlit queda sobre el hero negro: sus botones (abrir la barra
+   lateral, menú) van en claro para que se vean, con foco visible en naranja */
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button {{ color: #ffffff; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button svg {{ color: #ffffff; fill: currentColor; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:hover {{ background: rgba(255, 255, 255, 0.14); }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:focus-visible,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:focus-visible {{
+  outline: 2px solid var(--ember); outline-offset: 2px; }}
 [data-testid="stMain"] {{ overflow-x: clip; }}
 
 /* Títulos: delgados y con tracking negativo */
@@ -113,6 +125,20 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 }}
 .st-key-hero [data-testid="stBaseButton-secondary"]:hover {{ border-color: #fff; color: #fff; }}
 
+/* Enlaces de página (st.page_link) dentro de la cabecera: botón fantasma */
+.st-key-hero [data-testid="stPageLink"] a {{
+  border: 1px solid #6b6b6b; border-radius: 0; padding: 0.55rem 1.25rem; justify-content: center;
+  min-height: 42px; box-sizing: border-box; margin-top: 4px;
+  background: transparent; text-decoration: none !important;
+}}
+.st-key-hero [data-testid="stPageLink"] a:hover {{ border-color: #fff; background: transparent; }}
+.st-key-hero [data-testid="stPageLink"] a p, .st-key-hero [data-testid="stPageLink"] a span {{ color: #fff !important; }}
+
+/* Fórmulas y listas de la página de metodología */
+.cb-formula {{ font-family: var(--mono); font-size: 0.9rem; color: var(--graphite); background: #fff;
+  border: 1px solid var(--mist); border-left: 2px solid var(--ember); padding: 0.55rem 0.9rem; margin: 0.35rem 0 0.9rem 0;
+  white-space: pre-wrap; line-height: 1.7; }}
+
 /* ---------- Botones generales: rectangulares, sin sombra ---------- */
 [data-testid^="stBaseButton"] {{ border-radius: 0 !important; box-shadow: none !important;
   padding: 0.55rem 1.25rem; font-weight: 500; }}
@@ -181,7 +207,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
   .cb-hero-title {{ font-size: 2.8rem; }}
 }}
 @media (max-width: 480px) {{
-  .cb-nav-links span {{ display: none; }}  /* en móvil solo queda "Código fuente" */
+  .cb-nav-links span:first-child {{ display: none; }}  /* en móvil solo queda la versión */
 }}
 
 /* ---------- Barra lateral ---------- */
@@ -204,6 +230,32 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 [data-testid="stMain"] [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ color: var(--graphite); }}
 [data-testid="stMain"] [data-testid="stTabs"] .react-aria-SelectionIndicator {{ background: var(--ember) !important; height: 2px; }}
 [data-testid="stMain"] [data-testid="stTabs"] [role="tabpanel"] {{ padding-top: 0; }}
+
+/* ---------- Móvil: pestañas desplazables, sin chocar con el botón de la barra lateral ---------- */
+@media (max-width: 768px) {{
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tablist"] {{
+    padding-left: 2.4rem; padding-right: 2.4rem; overflow-x: auto; scrollbar-width: none;
+  }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar {{ display: none; }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] {{ margin-right: 1.1rem; padding-right: 0; flex-shrink: 0; }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] p {{ font-size: 0.72rem; white-space: nowrap; }}
+  .cb-stat .cb-code {{ display: none; }}
+  .cb-stat {{ padding: 1.1rem 1rem 1.2rem; }}
+  .cb-stat .cb-value {{ font-size: 1.6rem; }}
+  .cb-section h2 {{ font-size: 1.9rem; }}
+  [class*="st-key-band-"] {{ padding: 2.5rem 0 2rem 0; }}
+}}
+
+/* ---------- Resumen compacto (solo móvil, donde la barra lateral está cerrada) ---------- */
+.st-key-mobile-summary {{ display: none; }}
+@media (max-width: 768px) {{ .st-key-mobile-summary {{ display: block; }} }}
+.cb-mini {{ display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--mist); background: #fff;
+  margin: 1.25rem 0 0.5rem 0; }}
+.cb-mini div {{ padding: 0.65rem 0.9rem; border-top: 1px solid var(--mist); }}
+.cb-mini div:nth-child(-n+2) {{ border-top: none; }}
+.cb-mini div:nth-child(even) {{ border-left: 1px solid var(--mist); }}
+.cb-mini span {{ display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--slate); }}
+.cb-mini b {{ font-family: var(--mono); font-weight: 400; font-size: 1rem; color: var(--graphite); }}
 
 /* ---------- Resumen en vivo (barra lateral) ---------- */
 .cb-live {{ background: #fff; border: 1px solid var(--mist); border-radius: 6px 0 0 0; margin: 0.9rem 0 0.25rem 0; }}
@@ -246,7 +298,7 @@ def _fmt(value, decimals):
 
 
 @contextmanager
-def hero(title, subtitle, version, repo_url, specs):
+def hero(title, subtitle, version, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
     """Cabecera negra a todo lo ancho. Lo que se ponga dentro del ``with`` (botones) queda en la franja negra."""
     specs_html = "".join(f"<div>{escape(k)}<b>{escape(v)}</b></div>" for k, v in specs)
     with st.container(key="hero"):
@@ -255,10 +307,9 @@ def hero(title, subtitle, version, repo_url, specs):
           <div class="cb-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>
           <div class="cb-nav-links">
             <span>Método ACI 211.1</span><span>v{escape(version)}</span>
-            <a href="{escape(repo_url)}" target="_blank">Código fuente ↗</a>
           </div>
         </div>
-        <div class="cb-eyebrow">Diseño de mezclas · Concreto de peso normal</div>
+        <div class="cb-eyebrow">{escape(eyebrow)}</div>
         <h1 class="cb-hero-title">{escape(title)}</h1>
         <p class="cb-hero-sub">{escape(subtitle)}</p>
         """)
@@ -340,11 +391,10 @@ PRIVACY_NOTE = (
 PRIVACY_URL = "https://streamlit.io/privacy"
 
 
-def footer(version, repo_url):
+def footer(version):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
-        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba · '
-        f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span>'
+        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba</span>'
         f'<span class="cb-privacy">{escape(PRIVACY_NOTE)} '
         f'<a href="{PRIVACY_URL}" target="_blank">Política de privacidad de Streamlit</a></span></div>'
     )
@@ -383,3 +433,14 @@ def scroll_to_tabs():
         </script>""",
         unsafe_allow_javascript=True,
     )
+
+
+def mini_summary(items):
+    """Resumen compacto en la página (se muestra solo en móvil): [(etiqueta, valor)]."""
+    cells = "".join(f"<div><span>{escape(k)}</span><b>{escape(v)}</b></div>" for k, v in items)
+    st.html(f'<div class="cb-mini">{cells}</div>')
+
+
+def formula(*lines):
+    """Fórmulas monoespaciadas con filo naranja, una por línea."""
+    st.html('<div class="cb-formula">' + "<br>".join(escape(line) for line in lines) + "</div>")

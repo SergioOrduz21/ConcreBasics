@@ -7,10 +7,12 @@ reescribiendo únicamente este archivo.
 """
 
 import math
+import re
 
 import streamlit as st
 
-from core import __version__, cement, cylinders, examples, gradation, persistence, presentation, water
+from core import (__version__, admixtures, cement, cylinders, examples, gradation, history, persistence,
+                  presentation, water)
 from core.air import air_column, get_air_content
 from core.budget import DEFAULT_GRAVEL_LOOSE_DENSITY, DEFAULT_SAND_LOOSE_DENSITY, Prices, budget_from_result
 from core.field import BAG_SIZES_KG, field_batch_from_result
@@ -18,6 +20,7 @@ from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
 from core.plots import strength_gain_chart
 from core.report import build_report
+from core.validation import check_typical_ranges, gradation_difference_ok
 from core.summary import CSV_FILE_NAME, summary_to_csv
 from core.tables import (
     AIR_CONTENT_TABLE,
@@ -30,16 +33,13 @@ from core.tables import (
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
 )
-from ui import charts, style
-
-REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
+from ui import charts, history_store, state as form_state, style
 
 st.set_page_config(
     page_title="ConcreBasics · Diseño de mezclas ACI",
     page_icon="🏗️",
     layout="wide",
     menu_items={
-        "Report a bug": f"{REPO_URL}/issues",
         "About": f"**ConcreBasics v{__version__}** · Diseño de mezclas de concreto por el método ACI 211.1.",
     },
 )
@@ -87,6 +87,7 @@ st.session_state.setdefault("sand_retained", {})
 st.session_state.setdefault("design_file_message", None)
 st.session_state.setdefault("editor_version", 0)   # changing it resets the gradation editors
 st.session_state.setdefault("flow_tab", TAB_MATERIALS)
+form_state.register_form_keys([*FORM_DEFAULTS, "flow_tab"])   # para conservarlos al cambiar de página
 
 
 def go_to(tab):
@@ -161,8 +162,10 @@ with st.sidebar:
     style.sidebar_brand("Diseño de mezclas de concreto de peso normal por el método ACI 211.1.")
     live_summary = st.container()   # se llena al final, cuando ya están todos los cálculos
     design_file_box = st.container()   # guardar / cargar diseño (también al final)
+    history_box = st.container()       # historial de diseños en el navegador (también al final)
     st.divider()
-    st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
+    st.page_link("pages/metodologia.py", label="Metodología y tablas de referencia", icon=":material/menu_book:")
+    st.caption(f"Versión {__version__}")
 
 # ---------- CABECERA - HERO ----------
 
@@ -171,13 +174,15 @@ with style.hero(
     "Calcula la dosificación por metro cúbico con el método ACI 211.1: granulometría, "
     "agua, relación a/c, cemento, agregados y corrección por humedad.",
     __version__,
-    REPO_URL,
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
            ("Salida", "Informe PDF · CSV")],
 ):
-    col_example, col_clear, _ = st.columns([1.3, 1.1, 3])
+    col_example, col_clear, col_method, _ = st.columns([1.3, 1.1, 1.1, 1.9])
     col_example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
     col_clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
+    col_method.page_link("pages/metodologia.py", label="Metodología →", width="stretch")
+
+mobile_summary = st.container(key="mobile-summary")   # resumen compacto, solo visible en móvil
 
 # ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
 
@@ -195,6 +200,11 @@ def step_nav(previous=None, following=None, key=""):
     if following:
         col_next.button(f"Siguiente: {following.split(' · ')[1]} →", key=f"next_{key}", on_click=go_to,
                         args=(following,), type="primary", width="stretch")
+
+
+def show_range_warnings(warnings):
+    for warning in warnings:
+        st.warning(warning.message, icon=":material/rule:")
 
 
 # ---------- DATOS INICIALES - INITIAL DATA ----------
@@ -224,6 +234,19 @@ with tab_materials, style.section(1, "Datos iniciales", "Propiedades de laborato
     cement_density = st.number_input("Densidad del cemento (kg/m³)", min_value=0.0, step=10.0, key="cement_density",
                                      help="Para cemento Portland suele estar alrededor de 3150 kg/m³.")
 
+    # Revisión de rangos típicos (avisos, no bloquean el diseño)
+    range_warnings = check_typical_ranges(
+        {key: st.session_state[key]
+         for key in ("sand_mf", "gravel_muc", "gravel_dg", "sand_df", "cement_density", "slump_cm")},
+        LabSample(st.session_state.gravel_dry, st.session_state.gravel_wet, st.session_state.gravel_sss),
+        LabSample(st.session_state.sand_dry, st.session_state.sand_wet, st.session_state.sand_sss),
+    )
+    material_warnings = [w for w in range_warnings if w.field != "slump_cm"]
+    if material_warnings:
+        st.subheader("Revisión de rangos típicos")
+        show_range_warnings(material_warnings)
+        st.caption("Son avisos, no errores: el diseño se calcula igual. Revisa digitación y unidades.")
+
     step_nav(following=TAB_GRADATION, key="materials")
 
 state = st.session_state
@@ -231,6 +254,7 @@ materials_ok = min(state.gravel_dry, state.sand_dry, state.sand_mf, state.gravel
                    state.sand_df, cement_density) > 0
 gravel_sample = LabSample(state.gravel_dry, state.gravel_wet, state.gravel_sss)
 sand_sample = LabSample(state.sand_dry, state.sand_wet, state.sand_sss)
+
 
 # ---------- TMN - NMAS (NOMINAL MAXIMUM AGGREGATE SIZE) ----------
 
@@ -261,7 +285,12 @@ def show_gradation(title, initial_mass_label, initial_mass_key, base_table, edit
 
         if initial_mass > 0:
             difference = gradation.mass_difference_percent(initial_mass, total)
-            st.caption(f"Total retenido: {total:.1f} g | Diferencia vs. masa inicial: {difference:.2f} %")
+            text = f"Total retenido: {total:.1f} g | Diferencia vs. masa inicial: {difference:.2f} %"
+            if gradation_difference_ok(difference):
+                st.caption(text)
+            else:
+                st.warning(f"{text}. Supera el ±0.3 % admisible (INV-E-213): revisa los pesos o repite el tamizado.",
+                           icon=":material/rule:")
 
         # Grading curve
         st.altair_chart(
@@ -309,6 +338,8 @@ with tab_gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir 
 
         gravel_retained_now = gradation.retained_weights(gravel_table)
         sand_retained_now = gradation.retained_weights(sand_table)
+        # Base de los editores = lo capturado, para no perderlo al visitar otra página
+        st.session_state.gravel_retained, st.session_state.sand_retained = gravel_retained_now, sand_retained_now
 
         # ---------- RESULTADO TMN - TMN RESULT ----------
 
@@ -359,6 +390,7 @@ with tab_design:
 
         style.readout("Asentamiento de diseño", slump_cm, "cm",
                       note=f"Equivale a {slump_in:.2f} in", decimals=1)
+        show_range_warnings([w for w in range_warnings if w.field == "slump_cm"])
 
 
     # ---------- CONTENIDO DE AIRE - AIR CONTENT ----------
@@ -497,6 +529,46 @@ with tab_design:
             style.readout(f"Relación a/c ({air_label})", water_cement_ratio, decimals=3,
                           note=f"f'c = {fc_strength:g} {strength_unit}")
 
+        # ---------- ADITIVOS Y ADICIONES - ADMIXTURES (core.admixtures) ----------
+
+        for adm_key, adm_default in {
+            "adm_chemical": admixtures.NONE, "adm_water_reduction": 0.0, "adm_dose": 0.0,
+            "adm_addition": admixtures.NONE, "adm_replacement": 0.0,
+        }.items():
+            st.session_state.setdefault(adm_key, adm_default)
+
+        with st.expander("Aditivos y adiciones (opcional)",
+                         expanded=st.session_state.adm_chemical != admixtures.NONE
+                         or st.session_state.adm_addition != admixtures.NONE):
+            col_chem, col_add = st.columns(2)
+            with col_chem:
+                chemical = st.selectbox("Aditivo químico", list(admixtures.CHEMICAL_ADMIXTURES), key="adm_chemical")
+                low, high = admixtures.CHEMICAL_ADMIXTURES[chemical]
+                if chemical != admixtures.NONE:
+                    st.number_input("Reducción de agua (%)", min_value=0.0, max_value=45.0, step=1.0,
+                                    key="adm_water_reduction", help=f"Típico para este aditivo: {low} a {high} %.")
+                    st.number_input("Dosis (% de la masa de cementante)", min_value=0.0, max_value=5.0, step=0.1,
+                                    format="%.2f", key="adm_dose", help="Según la ficha técnica del fabricante.")
+            with col_add:
+                addition = st.selectbox("Adición mineral", list(admixtures.MINERAL_ADDITIONS), key="adm_addition")
+                addition_density, (low, high) = admixtures.MINERAL_ADDITIONS[addition]
+                if addition != admixtures.NONE:
+                    st.number_input("Reemplazo de cemento (% en masa)", min_value=0.0, max_value=75.0, step=1.0,
+                                    key="adm_replacement", help=f"Típico: {low} a {high} %.")
+                    st.caption(f"Densidad usada: {addition_density:g} kg/m³")
+            st.caption("El reductor baja el agua manteniendo la relación a/c, así que también baja el cemento. "
+                       "Con adición, la a/c se toma como agua / (cemento + adición). Verifica con mezclas de prueba.")
+
+        use_chemical = st.session_state.adm_chemical != admixtures.NONE
+        use_addition = st.session_state.adm_addition != admixtures.NONE
+        admixture_inputs = admixtures.AdmixtureInputs(
+            water_reduction_pct=st.session_state.adm_water_reduction if use_chemical else 0.0,
+            dose_pct=st.session_state.adm_dose if use_chemical else 0.0,
+            addition_name=st.session_state.adm_addition,
+            replacement_pct=st.session_state.adm_replacement if use_addition else 0.0,
+            addition_density=admixtures.MINERAL_ADDITIONS[st.session_state.adm_addition][0],
+        )
+
         step_nav(previous=TAB_GRADATION, following=TAB_RESULTS, key="design")
 
 
@@ -522,6 +594,7 @@ if materials_ok and design_ok:
             sand_df=state.sand_df,
             gravel_sample=gravel_sample,
             sand_sample=sand_sample,
+            admixtures=admixture_inputs,
         )
         result = design_mix(design_inputs)
     except MixDesignError as error:
@@ -543,6 +616,21 @@ def show_results(result):
             ("Cemento necesario", result.cement_weight, "kg/m³", 0),
             ("Volumen de cemento", result.cement_vol, "m³/m³", 4),
         ], code="C-01")
+
+        if result.admixtures.active:
+            a = result.admixtures
+            rows = [("Agua de la tabla (sin aditivo)", result.table_water_content, "kg/m³", 1)]
+            if a.water_reduction_pct:
+                rows.append(("Reducción de agua", a.water_reduction_pct, "%", 1))
+            rows.append(("Cementante total (cemento + adición)", result.cementitious_weight, "kg/m³", 0))
+            if result.addition_weight:
+                rows += [(f"{a.addition_name} ({a.replacement_pct:g} %)", result.addition_weight, "kg/m³", 1),
+                         ("Volumen de adición", result.addition_vol, "m³/m³", 4)]
+            if result.admixture_weight:
+                rows += [(f"Aditivo químico ({a.dose_pct:g} % del cementante)", result.admixture_weight, "kg/m³", 2),
+                         ("Aditivo por bulto de 50 kg de cemento",
+                          result.admixture_weight / result.cement_weight * 50, "kg", 3)]
+            style.spec_sheet("Aditivos y adiciones", rows, code="C-02")
 
     # ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
 
@@ -576,6 +664,7 @@ def show_results(result):
 
         for message in result.warnings:
             st.warning(message)
+        show_range_warnings(range_warnings)
 
         correction = result.correction
 
@@ -913,8 +1002,18 @@ with live_summary:
             ("Agua corregida", _value(result.correction.corrected_water if result else None, 1, "kg/m³")),
             ("Proporción", field_batch.proportion_text() if field_batch else "—"),
             ("Bultos por m³", _value(field_batch.bags_per_m3 if field_batch else None, 2)),
+            ("Datos fuera de rango", str(len(range_warnings)) if range_warnings else "ninguno"),
         ],
     )
+
+steps_done = sum([materials_ok, bool(tmn_mm), design_ok, result is not None])
+with mobile_summary:
+    style.mini_summary([
+        ("Pasos listos", f"{steps_done} / 4"),
+        ("Relación a/c", _value(water_cement_ratio, 3)),
+        ("Cemento", _value(result.cement_weight if result else None, 0, "kg/m³")),
+        ("Proporción", field_batch.proportion_text() if field_batch else "—"),
+    ])
 
 # ---------- GUARDAR / CARGAR DISEÑO - SAVE / LOAD (core.persistence) ----------
 
@@ -934,10 +1033,83 @@ with design_file_box:
     if message:
         (st.success if message[0] == "ok" else st.error)(message[1])
 
+# ---------- HISTORIAL DE DISEÑOS - DESIGN HISTORY (core.history + ui.history_store) ----------
+
+# Foto del diseño visible, para que el botón Guardar la use en la siguiente ejecución
+st.session_state["history_snapshot"] = {
+    "design": persistence.design_to_json({key: st.session_state[key] for key in FORM_DEFAULTS},
+                                         gravel_retained_now, sand_retained_now),
+    "metrics": {} if result is None else {
+        "Cemento (kg/m³)": result.cement_weight,
+        "Relación a/c": result.water_cement_ratio,
+    },
+}
+st.session_state.setdefault("history_name", "")
+st.session_state.setdefault("history_nonce", 0)
+
+
+def _queue_history(op):
+    st.session_state["history_nonce"] += 1
+    op["nonce"] = f"{op['kind']}-{st.session_state['history_nonce']}"
+    st.session_state["history_op"] = op
+
+
+def save_to_history():
+    snapshot = st.session_state["history_snapshot"]
+    entry = history.make_entry(st.session_state.history_name, snapshot["design"], snapshot["metrics"])
+    _queue_history({"kind": "save", "entry": entry})
+    st.session_state["history_name"] = ""
+    st.toast(f"Guardado en el historial: {entry['name']}")
+
+
+def load_from_history(entry):
+    try:
+        fields, gravel, sand, skipped = persistence.design_from_json(entry["design"], FORM_DEFAULTS, FORM_CHOICES)
+    except persistence.DesignFileError as error:
+        st.toast(f"No se pudo cargar: {error}")
+        return
+    st.session_state.update(FORM_DEFAULTS)
+    st.session_state.update(fields)
+    st.session_state.update({"gravel_retained": gravel, "sand_retained": sand})
+    st.session_state["editor_version"] += 1
+    note = " (se ignoraron campos inválidos)" if skipped else ""
+    st.toast(f"Cargado: {entry['name']}{note}")
+
+
+def delete_from_history(entry_id):
+    _queue_history({"kind": "delete", "id": entry_id})
+
+
+with history_box:
+    st.markdown("**Historial de diseños**")
+    raw_history = history_store.sync(st.session_state.pop("history_op", None),
+                                     st.session_state.get("history_known_ids"))
+    if raw_history is not None:
+        st.session_state["history_known_ids"] = history.entry_ids(raw_history)
+    entries = history.parse_entries(raw_history)
+    st.text_input("Nombre del diseño", key="history_name", placeholder="Ej.: Losa 3 · f'c 28 MPa",
+                  max_chars=history.NAME_MAX)
+    st.button("Guardar en el historial", on_click=save_to_history, width="stretch",
+              help="Se guarda solo en este navegador (localStorage), no en un servidor.")
+    if not entries:
+        st.caption("Aún no hay diseños guardados en este navegador.")
+    for entry in entries:
+        with st.container(border=True):
+            cement_kg = entry["metrics"].get("Cemento (kg/m³)")
+            detail = f" · {cement_kg:,.0f} kg/m³ de cemento" if cement_kg else ""
+            # El nombre viene del navegador: se escapa para que no se interprete como Markdown
+            safe_name = re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~$:])", r"\\\1", entry["name"])
+            st.markdown(f"**{safe_name}**  \n{entry['saved_at']}{detail}")
+            col_load, col_delete = st.columns(2)
+            col_load.button("Cargar", key=f"hist_load_{entry['id']}", on_click=load_from_history, args=(entry,),
+                            width="stretch")
+            col_delete.button("Borrar", key=f"hist_del_{entry['id']}", on_click=delete_from_history,
+                              args=(entry["id"],), help="Borrar del historial", width="stretch")
+
 # Tras un botón Anterior / Siguiente, sube hasta la barra de pestañas
 if st.session_state.pop("scroll_to_tabs", False):
     style.scroll_to_tabs()
 
 # ---------- PIE DE PAGINA - FOOTER ----------
 
-style.footer(__version__, REPO_URL)
+style.footer(__version__)
