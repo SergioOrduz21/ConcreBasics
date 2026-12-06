@@ -16,11 +16,14 @@ import streamlit as st
 # Paleta (DESIGN.md)
 GRAPHITE = "#202020"
 STEEL = "#4d4d4d"
-SLATE = "#828282"
+SLATE = "#6b6b6b"  # antes #828282 (3,8:1); #6b6b6b da 5,3:1 sobre blanco y ≥ 4,5:1 sobre gris (WCAG 1.4.3)
 ASH = "#efefef"
 FOG = "#f5f5f5"
 MIST = "#e8e8e8"
 EMBER = "#ff682c"
+# Naranja oscurecido para texto pequeño sobre fondo claro (≥ 4,5:1 sobre blanco y gris; WCAG 1.4.3).
+# EMBER (2,9:1 sobre blanco) queda para acentos, bordes y texto sobre la cabecera negra.
+EMBER_TEXT = "#c2410c"
 BRASS = "#816729"
 
 MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
@@ -31,7 +34,7 @@ _CSS = f"""
 :root {{
   --graphite: {GRAPHITE}; --steel: {STEEL}; --slate: {SLATE};
   --ash: {ASH}; --fog: {FOG}; --mist: {MIST};
-  --ember: {EMBER}; --brass: {BRASS};
+  --ember: {EMBER}; --ember-text: {EMBER_TEXT}; --brass: {BRASS};
   --mono: {MONO}; --display: {DISPLAY};
 }}
 
@@ -65,7 +68,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 /* Encabezado de sección: índice monoespaciado + título delgado */
 .cb-section {{ margin: 0 0 1.75rem 0; }}
 .cb-section .cb-index {{
-  font-family: var(--mono); font-size: 0.8rem; color: var(--ember);
+  font-family: var(--mono); font-size: 0.8rem; color: var(--ember-text);
   letter-spacing: 0.08em; display: flex; align-items: center; gap: 0.75rem;
 }}
 .cb-section .cb-index::after {{ content: ""; flex: 1; height: 1px; background: #d6d6d6; }}
@@ -110,11 +113,38 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 }}
 .st-key-hero [data-testid="stBaseButton-secondary"]:hover {{ border-color: #fff; color: #fff; }}
 
+/* Enlaces de página (st.page_link) dentro de la cabecera: botón fantasma */
+.st-key-hero [data-testid="stPageLink"] a {{
+  border: 1px solid #6b6b6b; border-radius: 0; padding: 0.55rem 1.25rem; justify-content: center;
+  min-height: 42px; box-sizing: border-box; margin-top: 4px;
+  background: transparent; text-decoration: none !important;
+}}
+.st-key-hero [data-testid="stPageLink"] a:hover {{ border-color: #fff; background: transparent; }}
+.st-key-hero [data-testid="stPageLink"] a p, .st-key-hero [data-testid="stPageLink"] a span {{ color: #fff !important; }}
+
+/* Fórmulas y listas de la página de metodología */
+.cb-formula {{ font-family: var(--mono); font-size: 0.9rem; color: var(--graphite); background: #fff;
+  border: 1px solid var(--mist); border-left: 2px solid var(--ember); padding: 0.55rem 0.9rem; margin: 0.35rem 0 0.9rem 0;
+  white-space: pre-wrap; line-height: 1.7; }}
+
 /* ---------- Botones generales: rectangulares, sin sombra ---------- */
 [data-testid^="stBaseButton"] {{ border-radius: 0 !important; box-shadow: none !important;
   padding: 0.55rem 1.25rem; font-weight: 500; }}
 [data-testid="stDownloadButton"] button {{ background: var(--graphite); color: #fff; border-color: var(--graphite); }}
 [data-testid="stDownloadButton"] button:hover {{ background: #000; color: #fff; border-color: var(--ember); }}
+
+/* Foco visible con teclado (WCAG 2.4.7). La regla de arriba quita la sombra de Streamlit,
+   que era su indicador de foco, así que aquí se reemplaza por un contorno. */
+[data-testid^="stBaseButton"]:focus-visible, [data-testid="stDownloadButton"] button:focus-visible {{
+  outline: 2px solid var(--graphite) !important; outline-offset: 2px;
+}}
+.st-key-hero [data-testid^="stBaseButton"]:focus-visible, .st-key-hero a:focus-visible {{
+  outline: 2px solid #fff !important; outline-offset: 3px;
+}}
+/* Las etiquetas de los botones de la cabecera pasan a otra línea en vez de cortarse con "…". */
+.st-key-hero [data-testid^="stBaseButton"] * {{
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+}}
 
 /* ---------- Avisos: neutros, con filo de color ---------- */
 [data-testid="stAlert"] > div {{ border-radius: 0; border-left: 3px solid var(--graphite); }}
@@ -155,7 +185,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 .cb-stat {{ padding: 1.4rem 1.4rem 1.5rem; border-left: 1px solid var(--mist); }}
 .cb-stat:first-child {{ border-left: none; }}
 .cb-stat .cb-label {{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--slate); font-weight: 500; }}
-.cb-stat .cb-code {{ font-family: var(--mono); font-size: 0.72rem; color: var(--ember); float: right; }}
+.cb-stat .cb-code {{ font-family: var(--mono); font-size: 0.72rem; color: var(--ember-text); float: right; }}
 .cb-stat .cb-value {{ font-family: var(--mono); font-size: 2.1rem; color: var(--graphite); margin-top: 0.9rem; line-height: 1; }}
 .cb-stat .cb-unit {{ font-family: var(--mono); font-size: 0.8rem; color: var(--slate); margin-top: 0.45rem; }}
 @media (max-width: 900px) {{
@@ -163,6 +193,9 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
   .cb-stat:nth-child(3) {{ border-left: none; }}
   .cb-stat:nth-child(n+3) {{ border-top: 1px solid var(--mist); }}
   .cb-hero-title {{ font-size: 2.8rem; }}
+}}
+@media (max-width: 480px) {{
+  .cb-nav-links span {{ display: none; }}  /* en móvil solo queda "Código fuente" */
 }}
 
 /* ---------- Barra lateral ---------- */
@@ -199,7 +232,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 .cb-live-steps div.done {{ color: var(--graphite); border-top-color: var(--ember); }}
 .cb-live-steps div b {{ display: block; font-weight: 400; font-size: 0.6rem; letter-spacing: 0.06em;
   text-transform: uppercase; margin-top: 0.15rem; }}
-.cb-live-steps div.done b {{ color: var(--ember); }}
+.cb-live-steps div.done b {{ color: var(--ember-text); }}
 .cb-live-row {{ display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem;
   border-top: 1px solid var(--mist); font-size: 0.82rem; }}
 .cb-live-row:first-of-type {{ border-top: none; }}
@@ -211,6 +244,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 .cb-footer {{ display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.5rem 0 0;
   border-top: 1px solid var(--mist); font-size: 0.8rem; color: var(--slate); margin-top: 3rem; }}
 .cb-footer .cb-mono {{ font-family: var(--mono); }}
+.cb-footer .cb-privacy {{ flex-basis: 100%; font-size: 0.75rem; }}
 .cb-footer a {{ color: var(--graphite) !important; }}
 </style>
 """
@@ -226,7 +260,7 @@ def _fmt(value, decimals):
 
 
 @contextmanager
-def hero(title, subtitle, version, repo_url, specs):
+def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
     """Cabecera negra a todo lo ancho. Lo que se ponga dentro del ``with`` (botones) queda en la franja negra."""
     specs_html = "".join(f"<div>{escape(k)}<b>{escape(v)}</b></div>" for k, v in specs)
     with st.container(key="hero"):
@@ -238,7 +272,7 @@ def hero(title, subtitle, version, repo_url, specs):
             <a href="{escape(repo_url)}" target="_blank">Código fuente ↗</a>
           </div>
         </div>
-        <div class="cb-eyebrow">Diseño de mezclas · Concreto de peso normal</div>
+        <div class="cb-eyebrow">{escape(eyebrow)}</div>
         <h1 class="cb-hero-title">{escape(title)}</h1>
         <p class="cb-hero-sub">{escape(subtitle)}</p>
         """)
@@ -311,11 +345,22 @@ def sidebar_brand(caption):
     st.caption(caption)
 
 
+# Aviso de privacidad (checklist L-06 / L-21): la app no recoge datos personales, pero la
+# plataforma de alojamiento sí pone cookies de analítica propias.
+PRIVACY_NOTE = (
+    "ConcreBasics no pide ni guarda datos personales; los datos que ingresas solo se usan para el cálculo. "
+    "La app está alojada en Streamlit Community Cloud, que usa sus propias cookies de analítica."
+)
+PRIVACY_URL = "https://streamlit.io/privacy"
+
+
 def footer(version, repo_url):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
         f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba · '
-        f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span></div>'
+        f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span>'
+        f'<span class="cb-privacy">{escape(PRIVACY_NOTE)} '
+        f'<a href="{PRIVACY_URL}" target="_blank">Política de privacidad de Streamlit</a></span></div>'
     )
 
 
@@ -352,3 +397,8 @@ def scroll_to_tabs():
         </script>""",
         unsafe_allow_javascript=True,
     )
+
+
+def formula(*lines):
+    """Fórmulas monoespaciadas con filo naranja, una por línea."""
+    st.html('<div class="cb-formula">' + "<br>".join(escape(line) for line in lines) + "</div>")

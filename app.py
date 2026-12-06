@@ -10,12 +10,13 @@ import math
 
 import streamlit as st
 
-from core import __version__, cement, examples, gradation, persistence, presentation, water
+from core import __version__, admixtures, cement, cylinders, examples, gradation, persistence, presentation, water
 from core.air import air_column, get_air_content
 from core.budget import DEFAULT_GRAVEL_LOOSE_DENSITY, DEFAULT_SAND_LOOSE_DENSITY, Prices, budget_from_result
 from core.field import BAG_SIZES_KG, field_batch_from_result
 from core.mix_design import MixDesignError, MixDesignInputs, design_mix
 from core.moisture import LabSample
+from core.plots import strength_gain_chart
 from core.report import build_report
 from core.validation import check_typical_ranges, gradation_difference_ok
 from core.summary import CSV_FILE_NAME, summary_to_csv
@@ -30,7 +31,7 @@ from core.tables import (
     TMN_CONSTRUCTION_TYPE_TABLE,
     water_cement_ratio_table,
 )
-from ui import charts, style
+from ui import charts, state as form_state, style
 
 REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
 
@@ -77,8 +78,8 @@ FORM_DEFAULTS = {
     "project_name": "",
 }
 
-FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
-TAB_MATERIALS, TAB_GRADATION, TAB_DESIGN, TAB_RESULTS = FLOW_TABS
+FLOW_TABS = ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados", "05 · Cilindros"]
+TAB_MATERIALS, TAB_GRADATION, TAB_DESIGN, TAB_RESULTS, TAB_CYLINDERS = FLOW_TABS
 
 for form_key, default_value in FORM_DEFAULTS.items():
     st.session_state.setdefault(form_key, default_value)
@@ -87,6 +88,7 @@ st.session_state.setdefault("sand_retained", {})
 st.session_state.setdefault("design_file_message", None)
 st.session_state.setdefault("editor_version", 0)   # changing it resets the gradation editors
 st.session_state.setdefault("flow_tab", TAB_MATERIALS)
+form_state.register_form_keys([*FORM_DEFAULTS, "flow_tab"])   # para conservarlos al cambiar de página
 
 
 def go_to(tab):
@@ -162,6 +164,7 @@ with st.sidebar:
     live_summary = st.container()   # se llena al final, cuando ya están todos los cálculos
     design_file_box = st.container()   # guardar / cargar diseño (también al final)
     st.divider()
+    st.page_link("pages/metodologia.py", label="Metodología y tablas de referencia", icon=":material/menu_book:")
     st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
 
 # ---------- CABECERA - HERO ----------
@@ -175,13 +178,14 @@ with style.hero(
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
            ("Salida", "Informe PDF · CSV")],
 ):
-    col_example, col_clear, _ = st.columns([1.3, 1.1, 3])
+    col_example, col_clear, col_method, _ = st.columns([1.3, 1.1, 1.1, 1.9])
     col_example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
     col_clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
+    col_method.page_link("pages/metodologia.py", label="Metodología →", width="stretch")
 
 # ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
 
-tab_materials, tab_gradation, tab_design, tab_results = st.tabs(
+tab_materials, tab_gradation, tab_design, tab_results, tab_cylinders = st.tabs(
     FLOW_TABS, key="flow_tab", on_change="rerun", width="stretch"
 )
 
@@ -288,7 +292,13 @@ def show_gradation(title, initial_mass_label, initial_mass_key, base_table, edit
                            icon=":material/rule:")
 
         # Grading curve
-        st.altair_chart(charts.gradation_chart(percentages_table), width="stretch")
+        st.altair_chart(
+            charts.gradation_chart(
+                percentages_table,
+                description=presentation.gradation_curve_alt(title, percentages_table),
+            ),
+            width="stretch",
+        )
     else:
         st.info("Ingresa los pesos retenidos para ver los resultados.")
 
@@ -327,6 +337,8 @@ with tab_gradation, style.section(2, "Tamaño máximo nominal (TMN)", "A partir 
 
         gravel_retained_now = gradation.retained_weights(gravel_table)
         sand_retained_now = gradation.retained_weights(sand_table)
+        # Base de los editores = lo capturado, para no perderlo al visitar otra página
+        st.session_state.gravel_retained, st.session_state.sand_retained = gravel_retained_now, sand_retained_now
 
         # ---------- RESULTADO TMN - TMN RESULT ----------
 
@@ -516,6 +528,46 @@ with tab_design:
             style.readout(f"Relación a/c ({air_label})", water_cement_ratio, decimals=3,
                           note=f"f'c = {fc_strength:g} {strength_unit}")
 
+        # ---------- ADITIVOS Y ADICIONES - ADMIXTURES (core.admixtures) ----------
+
+        for adm_key, adm_default in {
+            "adm_chemical": admixtures.NONE, "adm_water_reduction": 0.0, "adm_dose": 0.0,
+            "adm_addition": admixtures.NONE, "adm_replacement": 0.0,
+        }.items():
+            st.session_state.setdefault(adm_key, adm_default)
+
+        with st.expander("Aditivos y adiciones (opcional)",
+                         expanded=st.session_state.adm_chemical != admixtures.NONE
+                         or st.session_state.adm_addition != admixtures.NONE):
+            col_chem, col_add = st.columns(2)
+            with col_chem:
+                chemical = st.selectbox("Aditivo químico", list(admixtures.CHEMICAL_ADMIXTURES), key="adm_chemical")
+                low, high = admixtures.CHEMICAL_ADMIXTURES[chemical]
+                if chemical != admixtures.NONE:
+                    st.number_input("Reducción de agua (%)", min_value=0.0, max_value=45.0, step=1.0,
+                                    key="adm_water_reduction", help=f"Típico para este aditivo: {low} a {high} %.")
+                    st.number_input("Dosis (% de la masa de cementante)", min_value=0.0, max_value=5.0, step=0.1,
+                                    format="%.2f", key="adm_dose", help="Según la ficha técnica del fabricante.")
+            with col_add:
+                addition = st.selectbox("Adición mineral", list(admixtures.MINERAL_ADDITIONS), key="adm_addition")
+                addition_density, (low, high) = admixtures.MINERAL_ADDITIONS[addition]
+                if addition != admixtures.NONE:
+                    st.number_input("Reemplazo de cemento (% en masa)", min_value=0.0, max_value=75.0, step=1.0,
+                                    key="adm_replacement", help=f"Típico: {low} a {high} %.")
+                    st.caption(f"Densidad usada: {addition_density:g} kg/m³")
+            st.caption("El reductor baja el agua manteniendo la relación a/c, así que también baja el cemento. "
+                       "Con adición, la a/c se toma como agua / (cemento + adición). Verifica con mezclas de prueba.")
+
+        use_chemical = st.session_state.adm_chemical != admixtures.NONE
+        use_addition = st.session_state.adm_addition != admixtures.NONE
+        admixture_inputs = admixtures.AdmixtureInputs(
+            water_reduction_pct=st.session_state.adm_water_reduction if use_chemical else 0.0,
+            dose_pct=st.session_state.adm_dose if use_chemical else 0.0,
+            addition_name=st.session_state.adm_addition,
+            replacement_pct=st.session_state.adm_replacement if use_addition else 0.0,
+            addition_density=admixtures.MINERAL_ADDITIONS[st.session_state.adm_addition][0],
+        )
+
         step_nav(previous=TAB_GRADATION, following=TAB_RESULTS, key="design")
 
 
@@ -541,6 +593,7 @@ if materials_ok and design_ok:
             sand_df=state.sand_df,
             gravel_sample=gravel_sample,
             sand_sample=sand_sample,
+            admixtures=admixture_inputs,
         )
         result = design_mix(design_inputs)
     except MixDesignError as error:
@@ -563,13 +616,29 @@ def show_results(result):
             ("Volumen de cemento", result.cement_vol, "m³/m³", 4),
         ], code="C-01")
 
+        if result.admixtures.active:
+            a = result.admixtures
+            rows = [("Agua de la tabla (sin aditivo)", result.table_water_content, "kg/m³", 1)]
+            if a.water_reduction_pct:
+                rows.append(("Reducción de agua", a.water_reduction_pct, "%", 1))
+            rows.append(("Cementante total (cemento + adición)", result.cementitious_weight, "kg/m³", 0))
+            if result.addition_weight:
+                rows += [(f"{a.addition_name} ({a.replacement_pct:g} %)", result.addition_weight, "kg/m³", 1),
+                         ("Volumen de adición", result.addition_vol, "m³/m³", 4)]
+            if result.admixture_weight:
+                rows += [(f"Aditivo químico ({a.dose_pct:g} % del cementante)", result.admixture_weight, "kg/m³", 2),
+                         ("Aditivo por bulto de 50 kg de cemento",
+                          result.admixture_weight / result.cement_weight * 50, "kg", 3)]
+            style.spec_sheet("Aditivos y adiciones", rows, code="C-02")
+
     # ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
 
     with style.section(8, "Agregado grueso", "Volumen y peso de grava con la relación b/b0 de la tabla ACI."):
 
         st.subheader("Relación b/b0 para diferentes módulos de finura MF de la arena")
 
-        st.table(COARSE_AGGREGATE_FACTOR_TABLE)
+        # st.dataframe (no st.table): con 13 columnas hace scroll en móvil y debe poder recorrerse con teclado.
+        st.dataframe(COARSE_AGGREGATE_FACTOR_TABLE.rename(columns=str), hide_index=True)
 
         style.spec_sheet("Agregado grueso", [
             ("Relación b/b0 (tabla)", result.coarse_factor, "", 3),
@@ -803,7 +872,101 @@ with tab_results:
         show_budget(result)
     else:
         show_pending()
-    step_nav(previous=TAB_DESIGN, key="results")
+    step_nav(previous=TAB_DESIGN, following=TAB_CYLINDERS, key="results")
+
+# ---------- SEGUIMIENTO DE CILINDROS - CYLINDER TRACKING (core.cylinders) ----------
+
+st.session_state.setdefault("cyl_unit", STRENGTH_UNITS[0])
+st.session_state.setdefault("cyl_fc", 0.0)
+st.session_state.setdefault("cyl_version", 0)   # changing it resets the cylinder editor
+
+
+def use_design_fc():
+    st.session_state["cyl_unit"] = st.session_state.strength_unit
+    st.session_state["cyl_fc"] = float(st.session_state.strength)
+
+
+def show_cylinders():
+    """Sección 14: roturas de cilindros a 7, 14 y 28 días frente a f'c."""
+    with style.section(14, "Seguimiento de cilindros",
+                       "Registra las roturas y revisa si la mezcla va camino a alcanzar el f'c."):
+        state = st.session_state
+        col_unit, col_fc, col_use = st.columns([2, 2, 1.4], vertical_alignment="bottom")
+        col_unit.radio("Unidades", STRENGTH_UNITS, horizontal=True, key="cyl_unit")
+        col_fc.number_input(f"f'c especificado ({state.cyl_unit})", min_value=0.0,
+                            step=STRENGTH_STEPS[state.cyl_unit], key="cyl_fc")
+        col_use.button("Usar f'c del diseño", on_click=use_design_fc, disabled=state.strength <= 0,
+                       width="stretch")
+
+        st.subheader("Roturas")
+        st.caption("Una fila por cilindro. Las filas con carga 0 se ignoran; agrega filas para más ensayos.")
+        table = st.data_editor(
+            cylinders.empty_cylinder_table(),
+            num_rows="dynamic",
+            hide_index=True,
+            column_config={
+                cylinders.AGE_COLUMN: st.column_config.NumberColumn(min_value=1, step=1, format="%d"),
+                cylinders.LOAD_COLUMN: st.column_config.NumberColumn(min_value=0.0, format="%.1f"),
+                cylinders.DIAMETER_COLUMN: st.column_config.NumberColumn(min_value=1.0, format="%.1f",
+                                                                          help="150 mm o 100 mm típicos."),
+            },
+            key=f"cyl_editor_{state.cyl_version}",
+        )
+
+        if state.cyl_fc <= 0:
+            st.info("Ingresa el f'c especificado para comparar las roturas.")
+            return
+
+        unit = state.cyl_unit
+        fc_mpa = cylinders.to_mpa(state.cyl_fc, unit)
+        rows = table[[cylinders.AGE_COLUMN, cylinders.LOAD_COLUMN, cylinders.DIAMETER_COLUMN]].fillna(0).itertuples(
+            index=False, name=None)
+        try:
+            results, summary, acceptance = cylinders.evaluate_cylinders(rows, fc_mpa)
+        except ValueError as error:
+            st.warning(str(error))
+            return
+
+        if not results:
+            st.info("Ingresa la carga de rotura de al menos un cilindro.")
+        else:
+            st.dataframe([{
+                "Edad (días)": int(s.age_days),
+                "Cilindros": s.count,
+                f"Promedio ({unit})": cylinders.from_mpa(s.mean_mpa, unit),
+                f"Esperado ({unit})": cylinders.from_mpa(s.expected_mpa, unit),
+                "% de f'c": s.percent_of_fc,
+                "% esperado": cylinders.expected_ratio(s.age_days) * 100,
+                "Estado": "✅ En curva" if s.mean_mpa >= 0.95 * s.expected_mpa else "⚠️ Por debajo",
+            } for s in summary], hide_index=True, width="stretch", column_config={
+                f"Promedio ({unit})": st.column_config.NumberColumn(format="%.1f"),
+                f"Esperado ({unit})": st.column_config.NumberColumn(format="%.1f"),
+                "% de f'c": st.column_config.NumberColumn(format="%.0f %%"),
+                "% esperado": st.column_config.NumberColumn(format="%.0f %%"),
+            })
+
+        if acceptance.evaluated:
+            low_mean = cylinders.from_mpa(acceptance.best_low_mean_mpa, unit)
+            min_single = cylinders.from_mpa(acceptance.min_individual_mpa, unit)
+            limit = cylinders.from_mpa(acceptance.limit_individual_mpa, unit)
+            style.readout(
+                "Aceptación a 28 días", "CUMPLE" if acceptance.ok else "NO CUMPLE", accent=acceptance.ok,
+                note=(f"Promedio de 3 consecutivos (mínimo) {low_mean:.1f} vs f'c {state.cyl_fc:g} "
+                      f"{'✓' if acceptance.mean_ok else '✗'} · Ensayo más bajo {min_single:.1f} vs límite "
+                      f"{limit:.1f} {'✓' if acceptance.individual_ok else '✗'} ({unit})"),
+            )
+        elif results:
+            st.caption("Aún no hay roturas a 28 días: la aceptación se evalúa con ellas.")
+
+        st.pyplot(strength_gain_chart(results, state.cyl_fc, unit))
+        st.caption("Curva esperada: ACI 209R para cemento tipo I con curado húmedo (≈70 % a 7 días y ≈88 % a 14 "
+                   "días). Aceptación según ACI 318 / NSR-10 C.5.6.3.3, tomando cada cilindro de 28 días como un "
+                   "ensayo; si promedias pares de cilindros, ingresa el promedio como una sola fila.")
+
+
+with tab_cylinders:
+    show_cylinders()
+    step_nav(previous=TAB_RESULTS, key="cylinders")
 
 # ---------- RESUMEN EN VIVO - LIVE SUMMARY (barra lateral) ----------
 

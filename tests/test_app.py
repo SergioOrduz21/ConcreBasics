@@ -30,7 +30,8 @@ def test_example_data_produces_full_design():
 
 def test_flow_is_split_in_four_tabs():
     at = run_app()
-    assert [t.label for t in at.tabs] == ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados"]
+    assert [t.label for t in at.tabs] == ["01 · Materiales", "02 · Granulometría", "03 · Diseño", "04 · Resultados",
+                                     "05 · Cilindros"]
 
 
 def test_empty_form_shows_pending_steps_instead_of_stopping():
@@ -47,6 +48,24 @@ def test_example_data_shows_field_quantities():
     at.number_input(key="field_volume").set_value(3.0).run()
     assert not at.exception
     assert any("Pide" in c.value and "bultos" in c.value for c in at.caption)
+
+
+def test_admixtures_change_design():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.selectbox(key="adm_addition").set_value("Ceniza volante (clase F)").run()
+    at.number_input(key="adm_replacement").set_value(20.0).run()
+    assert not at.exception
+    assert any("Aditivos y adiciones" in str(h.proto) for h in at.get("html"))
+
+
+def test_cylinder_tab_evaluates_breaks():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    next(b for b in at.button if b.label == "Usar f'c del diseño").click().run()
+    assert at.number_input(key="cyl_fc").value == 28.0
+    assert not at.exception
+    assert any("Ingresa la carga de rotura" in i.value for i in at.info)
 
 
 def test_example_data_shows_budget():
@@ -76,3 +95,21 @@ def test_out_of_range_data_shows_review_warnings():
     at.number_input(key="sand_mf").set_value(3.6).run()
     assert not at.exception
     assert any("Módulo de finura de la arena" in w.value for w in at.warning)
+
+
+def test_methodology_page_renders_reference_tables():
+    at = run_app()
+    at.switch_page("pages/metodologia.py").run()
+    assert not at.exception
+    titles = [s.value for s in at.subheader]
+    assert sum(t.startswith("Tabla ") for t in titles) == 7
+
+
+def test_form_data_survives_a_visit_to_the_methodology_page():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.switch_page("pages/metodologia.py").run()
+    at.switch_page("app.py").run()
+    assert not at.exception
+    assert at.session_state["strength"] == 28.0
+    assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))
