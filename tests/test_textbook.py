@@ -10,10 +10,10 @@ incluido (5 %), MUC grava 1520 kg/m³, densidad grava 2.68, arena 2.64, cemento
 El libro toma de sus tablas: agua 160 kg/m³, a/c 0.50 y volumen de grava
 compactada 0.67 m³/m³ (b/b0).
 
-Las tablas de la app no son idénticas a las del libro (ver la prueba marcada
-xfail), así que aquí se fijan los valores de tabla del libro y se verifica todo
-el procedimiento de volumen absoluto y la corrección por humedad con las
-funciones de ``core``.
+Agua y a/c salen de tablas que en la app son adaptaciones (en kg/cm²), así que
+aquí se fijan los valores de tabla del libro y se verifica todo el procedimiento
+de volumen absoluto y la corrección por humedad con las funciones de ``core``.
+La tabla b/b0 sí es la oficial del ACI 211.1 y se compara directamente.
 """
 
 import pytest
@@ -68,9 +68,5 @@ def test_textbook_moisture_correction():
     assert correction.corrected_water == pytest.approx(108, abs=1)            # libro: 108 kg de agua a añadir
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "La tabla b/b0 de la app (core.tables.COARSE_AGGREGATE_FACTOR_TABLE) no coincide con la tabla 6.3.6 del "
-    "ACI 211.1 que usa el libro: para TMN 25 mm y MF 2.8 da 0.66 en vez de 0.67. Si se ajusta la tabla, esta "
-    "prueba pasará y hay que quitar el xfail."))
 def test_app_coarse_aggregate_table_matches_textbook():
     assert get_coarse_aggregate_factor(25.0, 2.8) == pytest.approx(COARSE_FACTOR)
