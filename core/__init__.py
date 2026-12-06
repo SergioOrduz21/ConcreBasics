@@ -25,4 +25,4 @@ Módulos:
     validation    Revisión de rangos típicos de los datos de entrada.
 """
 
-__version__ = "2.7.0"
+__version__ = "2.8.0"
