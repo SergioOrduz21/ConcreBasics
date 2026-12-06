@@ -18,8 +18,6 @@ from core.tables import (
 )
 from ui import state as form_state, style
 
-REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
-
 st.set_page_config(page_title="Metodología · ConcreBasics", page_icon="🏗️", layout="wide")
 style.apply_style()
 style.reset_sections()
@@ -32,14 +30,13 @@ with st.sidebar:
     st.markdown("**En esta página**")
     st.markdown("01 · Alcance  \n02 · Procedimiento  \n03 · Tablas de referencia  \n"
                 "04 · Supuestos y limitaciones  \n05 · Aviso  \n06 · Referencias")
-    st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
+    st.caption(f"Versión {__version__}")
 
 with style.hero(
     "Metodología",
     "Cómo calcula ConcreBasics la dosificación: el método, cada paso con su fórmula, las tablas que usa "
     "y los límites de lo que puede decir un cálculo de escritorio.",
     __version__,
-    REPO_URL,
     specs=[("Método", "ACI 211.1"), ("Concreto", "Peso normal"), ("Base de cálculo", "1 m³, volumen absoluto"),
            ("Ensayos", "INV-E-213 / 217 / 222 / 223")],
     eyebrow="Metodología · Tablas de referencia",
@@ -173,4 +170,4 @@ with style.section(6, "Referencias"):
         "- ASTM C136, C29, C128 y C127, equivalentes internacionales de los ensayos anteriores."
     )
 
-style.footer(__version__, REPO_URL)
+style.footer(__version__)

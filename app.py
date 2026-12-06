@@ -35,14 +35,11 @@ from core.tables import (
 )
 from ui import charts, history_store, state as form_state, style
 
-REPO_URL = "https://github.com/SergioOrduz21/ConcreBasics"
-
 st.set_page_config(
     page_title="ConcreBasics · Diseño de mezclas ACI",
     page_icon="🏗️",
     layout="wide",
     menu_items={
-        "Report a bug": f"{REPO_URL}/issues",
         "About": f"**ConcreBasics v{__version__}** · Diseño de mezclas de concreto por el método ACI 211.1.",
     },
 )
@@ -168,7 +165,7 @@ with st.sidebar:
     history_box = st.container()       # historial de diseños en el navegador (también al final)
     st.divider()
     st.page_link("pages/metodologia.py", label="Metodología y tablas de referencia", icon=":material/menu_book:")
-    st.caption(f"Versión {__version__} · [Código fuente]({REPO_URL})")
+    st.caption(f"Versión {__version__}")
 
 # ---------- CABECERA - HERO ----------
 
@@ -177,7 +174,6 @@ with style.hero(
     "Calcula la dosificación por metro cúbico con el método ACI 211.1: granulometría, "
     "agua, relación a/c, cemento, agregados y corrección por humedad.",
     __version__,
-    REPO_URL,
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
            ("Salida", "Informe PDF · CSV")],
 ):
@@ -1116,4 +1112,4 @@ if st.session_state.pop("scroll_to_tabs", False):
 
 # ---------- PIE DE PAGINA - FOOTER ----------
 
-style.footer(__version__, REPO_URL)
+style.footer(__version__)
