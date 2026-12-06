@@ -55,7 +55,8 @@ def test_water_cement_ratio():
 
 
 def test_coarse_factor_bilinear():
-    assert aggregates.get_coarse_aggregate_factor(19.0, 2.8) == pytest.approx(0.61)
+    assert aggregates.get_coarse_aggregate_factor(19.0, 2.8) == pytest.approx(0.62)   # ACI 211.1 tabla 6.3.6
+    assert aggregates.get_coarse_aggregate_factor(25.0, 2.7) == pytest.approx(0.68)
     assert aggregates.get_coarse_aggregate_factor(19.0, 1.0) is None
 
 
@@ -84,9 +85,9 @@ def test_design_mix_matches_streamlit_app():
     # Same inputs as the Streamlit app scenario with its defaults: added air, "Suave"
     # exposure, air computed for 3/8" = 9.51 mm.
     result = design_mix(MixDesignInputs(**BASE, has_added_air=True, exposure_level="Suave", air_size_mm=9.51))
-    assert result.correction.gravel.wet_weight_mix == pytest.approx(995.52, abs=0.005)
-    assert result.correction.sand.wet_weight_mix == pytest.approx(749.39, abs=0.005)
-    assert result.correction.corrected_water == pytest.approx(180.67, abs=0.005)
+    assert result.correction.gravel.wet_weight_mix == pytest.approx(1011.84, abs=0.005)
+    assert result.correction.sand.wet_weight_mix == pytest.approx(733.31, abs=0.005)
+    assert result.correction.corrected_water == pytest.approx(180.89, abs=0.005)
     assert result.summary["Volumen (m³/m³)"].sum() == pytest.approx(1.0)
     assert list(result.summary["Material"]) == ["Cemento", "Agregado grueso", "Agregado fino", "Agua", "Aire"]
 
