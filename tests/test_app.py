@@ -88,6 +88,15 @@ def test_sidebar_offers_saving_the_design():
     assert any(d.proto.label == "Guardar diseño (JSON)" for d in at.get("download_button"))
 
 
+def test_history_panel_renders_in_sidebar():
+    at = run_app()
+    assert not at.exception
+    assert any(b.label == "Guardar en el historial" for b in at.sidebar.button)
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    next(b for b in at.sidebar.button if b.label == "Guardar en el historial").click().run()
+    assert not at.exception
+
+
 def test_out_of_range_data_shows_review_warnings():
     at = run_app()
     next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
