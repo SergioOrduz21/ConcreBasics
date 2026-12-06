@@ -44,3 +44,4 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+showSidebarNavigation = false   # la página de metodología se abre con enlaces propios

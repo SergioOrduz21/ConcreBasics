@@ -1,6 +1,6 @@
 # 🏗️ ConcreBasics
 
-**Diseño de mezclas de concreto de peso normal por el método ACI 211.1**, en una app web hecha con Python y Streamlit.
+**Diseño de mezclas de concreto por el método ACI 211.1:** dosificación, informe PDF y cantidades para obra.
 
 [![Pruebas](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml/badge.svg)](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
@@ -17,9 +17,11 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 ## Características
 
 - **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
+- **Página de metodología:** el método, cada paso con su fórmula, las 7 tablas de referencia que usa el cálculo, supuestos, limitaciones y aviso de responsabilidad.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
 - **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica interactiva (zoom y valores por tamiz) y el TMN calculado automáticamente.
 - **Guardar y cargar diseños** en un archivo JSON desde la barra lateral, para retomarlos después o compartirlos.
+- **Revisión de rangos típicos:** avisa si un dato es raro para concreto de peso normal (por ejemplo, un MF de 5, una humedad de 30 % o una diferencia de tamizado mayor a ±0.3 %), sin bloquear el diseño.
 - **Resistencia en MPa, kg/cm² o PSI.**
 - **Corrección por humedad y absorción** de ambos agregados, con la dosificación final lista para obra.
 - **Cantidades para obra:** proporción en peso 1 : x : y, bultos de cemento (50, 42.5 o 25 kg), cantidades para el volumen a vaciar con desperdicio, y lo que lleva cada bulto en la mezcladora.
@@ -58,9 +60,11 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 
 ```
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
+pages/metodologia.py  Página de metodología y tablas de referencia
 .streamlit/         Tema de Streamlit (colores, fuentes, esquinas)
 ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
 ui/charts.py        Gráficas interactivas (Altair) para la pantalla
+ui/state.py         Conserva los datos del formulario al cambiar de página
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
@@ -76,6 +80,7 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   field.py          Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen
   report.py         Informe del diseño en PDF (fpdf2, sin interfaz)
   persistence.py    Guardar / cargar un diseño como JSON
+  validation.py     Revisión de rangos típicos de los datos de entrada
   mix_design.py     Orquestador: entradas -> diseño completo en una llamada
 tests/              Pruebas de la lógica (pytest)
 docs/               Capturas de pantalla
