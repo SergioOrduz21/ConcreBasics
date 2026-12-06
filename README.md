@@ -17,6 +17,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 ## Características
 
 - **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
+- **Comparar dos diseños lado a lado:** el diseño actual frente a una variante (otro f'c, asentamiento, aire o agua) o frente a un diseño fijado antes, con la diferencia en cemento, bultos, agregados y agua.
 - **Página de metodología:** el método, cada paso con su fórmula, las 7 tablas de referencia que usa el cálculo, supuestos, limitaciones y aviso de responsabilidad.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
 - **Granulometría integrada:** ingresa los pesos retenidos, obtén los porcentajes, la curva granulométrica interactiva (zoom y valores por tamiz) y el TMN calculado automáticamente.
@@ -61,6 +62,7 @@ La lógica de cálculo está separada de la interfaz, para poder cambiar Streaml
 ```
 app.py              Interfaz Streamlit (solo captura de datos y visualización)
 pages/metodologia.py  Página de metodología y tablas de referencia
+pages/comparar.py   Página para comparar dos diseños lado a lado
 .streamlit/         Tema de Streamlit (colores, fuentes, esquinas)
 ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
 ui/charts.py        Gráficas interactivas (Altair) para la pantalla
@@ -73,6 +75,7 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   cement.py         Relación a/c y cemento
   aggregates.py     Agregado grueso (b/b0) y fino
   moisture.py       Corrección por humedad y absorción
+  compare.py        Comparación de dos diseños (variante y diferencias)
   summary.py        Tabla resumen y exportación CSV
   presentation.py   Tablas formateadas para mostrar (pandas)
   plots.py          Curva granulométrica (devuelve una figura de matplotlib)

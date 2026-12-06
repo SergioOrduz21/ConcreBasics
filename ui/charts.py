@@ -44,3 +44,31 @@ def gradation_chart(percentages_table, description=None):
         .configure_view(stroke=None)
         .interactive(bind_y=False)
     )
+
+
+def comparison_chart(rows, description=None):
+    """Barras agrupadas A vs. B de los materiales por m³ (``rows`` = core.compare.ComparisonRow)."""
+    data = [{"material": r.label, "diseno": name, "valor": value}
+            for r in rows for name, value in (("Diseño A", r.a), ("Diseño B", r.b))]
+    order = [r.label for r in rows]
+    chart = (
+        alt.Chart(alt.Data(values=data))
+        .mark_bar()
+        .encode(
+            y=alt.Y("material:N", title=None, sort=order),
+            yOffset=alt.YOffset("diseno:N"),
+            x=alt.X("valor:Q", title="kg/m³"),
+            color=alt.Color("diseno:N", title=None, scale=alt.Scale(domain=["Diseño A", "Diseño B"],
+                                                                   range=[GRAPHITE, EMBER]),
+                            legend=alt.Legend(orient="top")),
+            tooltip=[alt.Tooltip("material:N", title="Material"), alt.Tooltip("diseno:N", title="Diseño"),
+                     alt.Tooltip("valor:Q", title="kg/m³", format=",.1f")],
+        )
+        .properties(height=alt.Step(14), **({"description": description} if description else {}))
+    )
+    return (
+        chart.configure_axis(gridColor=MIST, domainColor=GRAPHITE, tickColor=GRAPHITE, labelColor=GRAPHITE,
+                             titleColor=SLATE, titleFontWeight="normal", labelFontSize=11, titleFontSize=11)
+        .configure_legend(labelColor=GRAPHITE, labelFontSize=11)
+        .configure_view(stroke=None)
+    )

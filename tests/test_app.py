@@ -129,3 +129,35 @@ def test_form_data_survives_a_visit_to_the_methodology_page():
     assert not at.exception
     assert at.session_state["strength"] == 28.0
     assert any(d.proto.label == "Descargar informe (PDF)" for d in at.get("download_button"))
+
+
+def test_compare_page_without_design_asks_to_complete_one():
+    at = run_app()
+    at.switch_page("pages/comparar.py").run()
+    assert not at.exception
+    assert any("Todavía no hay un diseño completo" in i.value for i in at.info)
+
+
+def test_compare_page_variant_and_pinned_design():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.switch_page("pages/comparar.py").run()
+    assert not at.exception
+    assert len(at.dataframe) == 1                       # misma variante = A: tabla con diferencias en cero
+    at.number_input(key="cmp_strength").set_value(31.0).run()
+    assert not at.exception
+    table = at.dataframe[0].value
+    cement = table[table["Parámetro"] == "Cemento"].iloc[0]
+    assert cement["Diferencia"].startswith("+")
+
+    # Fijar A, volver, cambiar f'c en la calculadora y comparar contra el fijado
+    next(b for b in at.button if b.label.startswith("Fijar este diseño")).click().run()
+    at.switch_page("app.py").run()
+    at.number_input(key="strength").set_value(21.0).run()
+    at.switch_page("pages/comparar.py").run()
+    assert not at.exception
+    assert at.radio(key="cmp_source").value == "Diseño fijado"
+    table = at.dataframe[0].value
+    cement = table[table["Parámetro"] == "Cemento"].iloc[0]
+    assert cement["Diferencia"].startswith("+")        # B (28 MPa fijado) lleva más cemento que A (21 MPa)
+    assert at.session_state["strength"] == 21.0
