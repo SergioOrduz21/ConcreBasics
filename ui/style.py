@@ -41,6 +41,18 @@ _CSS = f"""
 /* ---------- Lienzo ---------- */
 .block-container {{ max-width: 1200px; padding-top: 0 !important; padding-bottom: 4rem; }}
 [data-testid="stHeader"] {{ background: transparent; }}
+/* La cabecera de Streamlit queda sobre el hero negro: sus botones (abrir la barra
+   lateral, menú) van en claro para que se vean, con foco visible en naranja */
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button {{ color: #ffffff; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button svg {{ color: #ffffff; fill: currentColor; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:hover {{ background: rgba(255, 255, 255, 0.14); }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:focus-visible,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:focus-visible {{
+  outline: 2px solid var(--ember); outline-offset: 2px; }}
 [data-testid="stMain"] {{ overflow-x: clip; }}
 
 /* Títulos: delgados y con tracking negativo */
