@@ -86,3 +86,10 @@ def test_example_data_offers_pdf_report():
 def test_sidebar_offers_saving_the_design():
     at = run_app()
     assert any(d.proto.label == "Guardar diseño (JSON)" for d in at.get("download_button"))
+
+
+def test_mobile_summary_is_rendered():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    assert not at.exception
+    assert any("Pasos listos" in str(getattr(h, "proto", "")) for h in at.get("html"))

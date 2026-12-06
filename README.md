@@ -1,6 +1,6 @@
 # 🏗️ ConcreBasics
 
-**Diseño de mezclas de concreto de peso normal por el método ACI 211.1**, en una app web hecha con Python y Streamlit.
+**Diseño de mezclas de concreto por el método ACI 211.1:** dosificación, informe PDF y cantidades para obra.
 
 [![Pruebas](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml/badge.svg)](https://github.com/SergioOrduz21/ConcreBasics/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)

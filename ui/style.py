@@ -205,6 +205,32 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 [data-testid="stMain"] [data-testid="stTabs"] .react-aria-SelectionIndicator {{ background: var(--ember) !important; height: 2px; }}
 [data-testid="stMain"] [data-testid="stTabs"] [role="tabpanel"] {{ padding-top: 0; }}
 
+/* ---------- Móvil: pestañas desplazables, sin chocar con el botón de la barra lateral ---------- */
+@media (max-width: 768px) {{
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tablist"] {{
+    padding-left: 2.4rem; padding-right: 2.4rem; overflow-x: auto; scrollbar-width: none;
+  }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar {{ display: none; }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] {{ margin-right: 1.1rem; padding-right: 0; flex-shrink: 0; }}
+  [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] p {{ font-size: 0.72rem; white-space: nowrap; }}
+  .cb-stat .cb-code {{ display: none; }}
+  .cb-stat {{ padding: 1.1rem 1rem 1.2rem; }}
+  .cb-stat .cb-value {{ font-size: 1.6rem; }}
+  .cb-section h2 {{ font-size: 1.9rem; }}
+  [class*="st-key-band-"] {{ padding: 2.5rem 0 2rem 0; }}
+}}
+
+/* ---------- Resumen compacto (solo móvil, donde la barra lateral está cerrada) ---------- */
+.st-key-mobile-summary {{ display: none; }}
+@media (max-width: 768px) {{ .st-key-mobile-summary {{ display: block; }} }}
+.cb-mini {{ display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--mist); background: #fff;
+  margin: 1.25rem 0 0.5rem 0; }}
+.cb-mini div {{ padding: 0.65rem 0.9rem; border-top: 1px solid var(--mist); }}
+.cb-mini div:nth-child(-n+2) {{ border-top: none; }}
+.cb-mini div:nth-child(even) {{ border-left: 1px solid var(--mist); }}
+.cb-mini span {{ display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--slate); }}
+.cb-mini b {{ font-family: var(--mono); font-weight: 400; font-size: 1rem; color: var(--graphite); }}
+
 /* ---------- Resumen en vivo (barra lateral) ---------- */
 .cb-live {{ background: #fff; border: 1px solid var(--mist); border-radius: 6px 0 0 0; margin: 0.9rem 0 0.25rem 0; }}
 .cb-live-head {{ display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.9rem;
@@ -383,3 +409,9 @@ def scroll_to_tabs():
         </script>""",
         unsafe_allow_javascript=True,
     )
+
+
+def mini_summary(items):
+    """Resumen compacto en la página (se muestra solo en móvil): [(etiqueta, valor)]."""
+    cells = "".join(f"<div><span>{escape(k)}</span><b>{escape(v)}</b></div>" for k, v in items)
+    st.html(f'<div class="cb-mini">{cells}</div>')
