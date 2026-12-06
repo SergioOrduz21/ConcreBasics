@@ -11,7 +11,8 @@ import re
 
 import streamlit as st
 
-from core import __version__, cement, cylinders, examples, gradation, history, persistence, presentation, water
+from core import (__version__, admixtures, cement, cylinders, examples, gradation, history, persistence,
+                  presentation, water)
 from core.air import air_column, get_air_content
 from core.budget import DEFAULT_GRAVEL_LOOSE_DENSITY, DEFAULT_SAND_LOOSE_DENSITY, Prices, budget_from_result
 from core.field import BAG_SIZES_KG, field_batch_from_result
@@ -499,6 +500,46 @@ with tab_design:
             style.readout(f"Relación a/c ({air_label})", water_cement_ratio, decimals=3,
                           note=f"f'c = {fc_strength:g} {strength_unit}")
 
+        # ---------- ADITIVOS Y ADICIONES - ADMIXTURES (core.admixtures) ----------
+
+        for adm_key, adm_default in {
+            "adm_chemical": admixtures.NONE, "adm_water_reduction": 0.0, "adm_dose": 0.0,
+            "adm_addition": admixtures.NONE, "adm_replacement": 0.0,
+        }.items():
+            st.session_state.setdefault(adm_key, adm_default)
+
+        with st.expander("Aditivos y adiciones (opcional)",
+                         expanded=st.session_state.adm_chemical != admixtures.NONE
+                         or st.session_state.adm_addition != admixtures.NONE):
+            col_chem, col_add = st.columns(2)
+            with col_chem:
+                chemical = st.selectbox("Aditivo químico", list(admixtures.CHEMICAL_ADMIXTURES), key="adm_chemical")
+                low, high = admixtures.CHEMICAL_ADMIXTURES[chemical]
+                if chemical != admixtures.NONE:
+                    st.number_input("Reducción de agua (%)", min_value=0.0, max_value=45.0, step=1.0,
+                                    key="adm_water_reduction", help=f"Típico para este aditivo: {low} a {high} %.")
+                    st.number_input("Dosis (% de la masa de cementante)", min_value=0.0, max_value=5.0, step=0.1,
+                                    format="%.2f", key="adm_dose", help="Según la ficha técnica del fabricante.")
+            with col_add:
+                addition = st.selectbox("Adición mineral", list(admixtures.MINERAL_ADDITIONS), key="adm_addition")
+                addition_density, (low, high) = admixtures.MINERAL_ADDITIONS[addition]
+                if addition != admixtures.NONE:
+                    st.number_input("Reemplazo de cemento (% en masa)", min_value=0.0, max_value=75.0, step=1.0,
+                                    key="adm_replacement", help=f"Típico: {low} a {high} %.")
+                    st.caption(f"Densidad usada: {addition_density:g} kg/m³")
+            st.caption("El reductor baja el agua manteniendo la relación a/c, así que también baja el cemento. "
+                       "Con adición, la a/c se toma como agua / (cemento + adición). Verifica con mezclas de prueba.")
+
+        use_chemical = st.session_state.adm_chemical != admixtures.NONE
+        use_addition = st.session_state.adm_addition != admixtures.NONE
+        admixture_inputs = admixtures.AdmixtureInputs(
+            water_reduction_pct=st.session_state.adm_water_reduction if use_chemical else 0.0,
+            dose_pct=st.session_state.adm_dose if use_chemical else 0.0,
+            addition_name=st.session_state.adm_addition,
+            replacement_pct=st.session_state.adm_replacement if use_addition else 0.0,
+            addition_density=admixtures.MINERAL_ADDITIONS[st.session_state.adm_addition][0],
+        )
+
         step_nav(previous=TAB_GRADATION, following=TAB_RESULTS, key="design")
 
 
@@ -524,6 +565,7 @@ if materials_ok and design_ok:
             sand_df=state.sand_df,
             gravel_sample=gravel_sample,
             sand_sample=sand_sample,
+            admixtures=admixture_inputs,
         )
         result = design_mix(design_inputs)
     except MixDesignError as error:
@@ -545,6 +587,21 @@ def show_results(result):
             ("Cemento necesario", result.cement_weight, "kg/m³", 0),
             ("Volumen de cemento", result.cement_vol, "m³/m³", 4),
         ], code="C-01")
+
+        if result.admixtures.active:
+            a = result.admixtures
+            rows = [("Agua de la tabla (sin aditivo)", result.table_water_content, "kg/m³", 1)]
+            if a.water_reduction_pct:
+                rows.append(("Reducción de agua", a.water_reduction_pct, "%", 1))
+            rows.append(("Cementante total (cemento + adición)", result.cementitious_weight, "kg/m³", 0))
+            if result.addition_weight:
+                rows += [(f"{a.addition_name} ({a.replacement_pct:g} %)", result.addition_weight, "kg/m³", 1),
+                         ("Volumen de adición", result.addition_vol, "m³/m³", 4)]
+            if result.admixture_weight:
+                rows += [(f"Aditivo químico ({a.dose_pct:g} % del cementante)", result.admixture_weight, "kg/m³", 2),
+                         ("Aditivo por bulto de 50 kg de cemento",
+                          result.admixture_weight / result.cement_weight * 50, "kg", 3)]
+            style.spec_sheet("Aditivos y adiciones", rows, code="C-02")
 
     # ---------- CANTIDAD DE GRAVA - GRAVEL CONTENT ----------
 

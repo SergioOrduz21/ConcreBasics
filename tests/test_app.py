@@ -50,6 +50,15 @@ def test_example_data_shows_field_quantities():
     assert any("Pide" in c.value and "bultos" in c.value for c in at.caption)
 
 
+def test_admixtures_change_design():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    at.selectbox(key="adm_addition").set_value("Ceniza volante (clase F)").run()
+    at.number_input(key="adm_replacement").set_value(20.0).run()
+    assert not at.exception
+    assert any("Aditivos y adiciones" in str(h.proto) for h in at.get("html"))
+
+
 def test_cylinder_tab_evaluates_breaks():
     at = run_app()
     next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
