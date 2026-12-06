@@ -103,7 +103,7 @@ with style.section(2, "Procedimiento paso a paso", "Las mismas operaciones que h
 # ---------- 03 TABLAS ----------
 
 with style.section(3, "Tablas de referencia",
-                   "Valores adaptados de las tablas del ACI 211.1, tal como los usa la app."):
+                   "Las tablas que usa el cálculo. Agua, aire y a/c son adaptaciones en unidades métricas; b/b0 es la oficial."):
     st.subheader("Tabla 1 · Asentamientos recomendados")
     st.table(presentation.settlement_table_view(SETTLEMENT_TABLE))
 
@@ -126,6 +126,7 @@ with style.section(3, "Tablas de referencia",
     st.dataframe(water_cement_ratio_table(unit), width="stretch", hide_index=True)
 
     st.subheader("Tabla 7 · Relación b/b0 según TMN y módulo de finura de la arena")
+    st.caption("Valores oficiales de la tabla 6.3.6 del ACI 211.1 (MF 2.4 a 3.0), extendidos linealmente a 2.0–3.1.")
     st.table(COARSE_AGGREGATE_FACTOR_TABLE)
 
 # ---------- 04 SUPUESTOS ----------
