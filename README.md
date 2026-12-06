@@ -17,6 +17,7 @@ ConcreBasics automatiza el diseño de una mezcla de concreto según la práctica
 ## Características
 
 - **Flujo por pestañas** (Materiales → Granulometría → Diseño → Resultados) con un **resumen en vivo** en la barra lateral: TMN, aire, agua, a/c, cemento y dosificación se actualizan mientras escribes.
+- **En español o en inglés:** selector de idioma en la barra lateral (o `?lang=en` en el enlace). Traduce la calculadora, las tablas, la metodología, la comparación y el informe PDF.
 - **Comparar dos diseños lado a lado:** el diseño actual frente a una variante (otro f'c, asentamiento, aire o agua) o frente a un diseño fijado antes, con la diferencia en cemento, bultos, agregados y agua.
 - **Página de metodología:** el método, cada paso con su fórmula, las 7 tablas de referencia que usa el cálculo, supuestos, limitaciones y aviso de responsabilidad.
 - **Flujo completo ACI 211.1:** asentamiento, TMN, contenido de aire, agua de mezcla, relación a/c, cemento, agregado grueso (b/b0) y agregado fino por volumen absoluto.
@@ -67,6 +68,7 @@ pages/comparar.py   Página para comparar dos diseños lado a lado
 ui/style.py         Estilo visual: CSS, cabecera, franjas y fichas técnicas (solo Streamlit)
 ui/charts.py        Gráficas interactivas (Altair) para la pantalla
 ui/state.py         Conserva los datos del formulario al cambiar de página
+ui/i18n.py          Selector de idioma y atajo t() para los textos
 core/               Lógica de negocio, sin dependencias de Streamlit
   tables.py         Tablas de referencia ACI 211.1
   gradation.py      Granulometría y TMN
@@ -76,6 +78,7 @@ core/               Lógica de negocio, sin dependencias de Streamlit
   aggregates.py     Agregado grueso (b/b0) y fino
   moisture.py       Corrección por humedad y absorción
   compare.py        Comparación de dos diseños (variante y diferencias)
+  i18n.py, i18n_en.py  Traducción español → inglés (clave = texto en español)
   summary.py        Tabla resumen y exportación CSV
   presentation.py   Tablas formateadas para mostrar (pandas)
   plots.py          Curva granulométrica (devuelve una figura de matplotlib)

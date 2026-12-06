@@ -74,14 +74,17 @@ def compare_results(result_a, result_b, bag_kg=50.0) -> pd.DataFrame:
     )
 
 
-def describe_inputs(inputs: MixDesignInputs) -> list:
+def describe_inputs(inputs: MixDesignInputs, lang="es") -> list:
     """Datos de diseño de un ``MixDesignInputs`` como filas (etiqueta, valor) para mostrar."""
-    air = f"Sí · {inputs.exposure_level}" if inputs.has_added_air else "No"
-    water = "Tabla ACI" if inputs.water_content is None else f"{inputs.water_content:g} kg/m³ (manual)"
+    from .i18n import translate as tr
+
+    air = f"{tr('Sí', lang)} · {tr(inputs.exposure_level, lang)}" if inputs.has_added_air else tr("No", lang)
+    water = (tr("Tabla ACI", lang) if inputs.water_content is None
+             else f"{inputs.water_content:g} kg/m³ ({tr('manual', lang)})")
     return [
         ("f'c", f"{inputs.strength:g} {inputs.strength_unit}"),
-        ("Asentamiento", f"{inputs.slump_cm:g} cm"),
-        ("TMN", f"{inputs.tmn_mm:g} mm"),
-        ("Aire incluido", air),
-        ("Agua de mezcla", water),
+        (tr("Asentamiento", lang), f"{inputs.slump_cm:g} cm"),
+        (tr("TMN", lang), f"{inputs.tmn_mm:g} mm"),
+        (tr("Aire incluido", lang), air),
+        (tr("Agua de mezcla", lang), water),
     ]

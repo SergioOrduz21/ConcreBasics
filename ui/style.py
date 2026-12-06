@@ -13,6 +13,8 @@ from html import escape
 
 import streamlit as st
 
+from .i18n import t
+
 # Paleta (DESIGN.md)
 GRAPHITE = "#202020"
 STEEL = "#4d4d4d"
@@ -306,7 +308,7 @@ def hero(title, subtitle, version, specs, eyebrow="Diseño de mezclas · Concret
         <div class="cb-nav">
           <div class="cb-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>
           <div class="cb-nav-links">
-            <span>Método ACI 211.1</span><span>v{escape(version)}</span>
+            <span>{escape(t("Método ACI 211.1"))}</span><span>v{escape(version)}</span>
           </div>
         </div>
         <div class="cb-eyebrow">{escape(eyebrow)}</div>
@@ -394,9 +396,9 @@ PRIVACY_URL = "https://streamlit.io/privacy"
 def footer(version):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
-        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba</span>'
-        f'<span class="cb-privacy">{escape(PRIVACY_NOTE)} '
-        f'<a href="{PRIVACY_URL}" target="_blank">Política de privacidad de Streamlit</a></span></div>'
+        f'<span>{escape(t("Los resultados son una guía de diseño y deben validarse con mezclas de prueba"))}</span>'
+        f'<span class="cb-privacy">{escape(t(PRIVACY_NOTE))} '
+        f'<a href="{PRIVACY_URL}" target="_blank">{escape(t("Política de privacidad de Streamlit"))}</a></span></div>'
     )
 
 
@@ -408,7 +410,7 @@ def live_summary(steps, rows):
     """
     steps_html = "".join(
         f'<div class="{"done" if done else ""}" title="{escape(label.split(" · ")[1])}">'
-        f'{escape(label.split(" · ")[0])}<b>{"listo" if done else "falta"}</b></div>'
+        f'{escape(label.split(" · ")[0])}<b>{t("listo") if done else t("falta")}</b></div>'
         for label, done in steps
     )
     rows_html = "".join(
@@ -417,7 +419,7 @@ def live_summary(steps, rows):
         for k, v in rows
     )
     st.html(
-        '<div class="cb-live"><div class="cb-live-head"><span>Resumen en vivo</span><span class="cb-dot"></span></div>'
+        '<div class="cb-live"><div class="cb-live-head"><span>' + escape(t("Resumen en vivo")) + '</span><span class="cb-dot"></span></div>'
         f'<div class="cb-live-steps">{steps_html}</div>{rows_html}</div>'
     )
 

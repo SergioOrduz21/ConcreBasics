@@ -63,10 +63,17 @@ class RangeWarning:
 
     @property
     def message(self):
+        return self.message_in("es")
+
+    def message_in(self, lang="es"):
+        """Mensaje del aviso en el idioma dado ("es" o "en")."""
+        from .i18n import translate
+
         unit = f" {self.unit}" if self.unit else ""
-        side = "bajo" if self.value < self.low else "alto"
-        return (f"{self.label}: {self.value:,.4g}{unit} es {side} para lo típico "
-                f"({self.low:,.4g} a {self.high:,.4g}{unit}). {self.hint}")
+        side = translate("bajo" if self.value < self.low else "alto", lang)
+        template = translate("{label}: {value}{unit} es {side} para lo típico ({low} a {high}{unit}). {hint}", lang)
+        return template.format(label=translate(self.label, lang), value=f"{self.value:,.4g}", unit=unit, side=side,
+                               low=f"{self.low:,.4g}", high=f"{self.high:,.4g}", hint=translate(self.hint, lang))
 
 
 def _check(field, value, warnings):
