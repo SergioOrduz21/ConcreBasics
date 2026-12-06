@@ -22,6 +22,7 @@ Módulos:
     field         Resultados para obra: proporción 1:x:y, bultos y cantidades por volumen.
     report        Informe del diseño en PDF (fpdf2).
     persistence   Guardar y cargar un diseño como JSON.
+    validation    Revisión de rangos típicos de los datos de entrada.
 """
 
-__version__ = "2.6.0"
+__version__ = "2.7.0"

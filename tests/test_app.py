@@ -88,6 +88,15 @@ def test_sidebar_offers_saving_the_design():
     assert any(d.proto.label == "Guardar diseño (JSON)" for d in at.get("download_button"))
 
 
+def test_out_of_range_data_shows_review_warnings():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    assert not any("Módulo de finura" in w.value for w in at.warning)
+    at.number_input(key="sand_mf").set_value(3.6).run()
+    assert not at.exception
+    assert any("Módulo de finura de la arena" in w.value for w in at.warning)
+
+
 def test_methodology_page_renders_reference_tables():
     at = run_app()
     at.switch_page("pages/metodologia.py").run()
