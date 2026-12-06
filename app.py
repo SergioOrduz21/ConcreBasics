@@ -164,6 +164,7 @@ with st.sidebar:
     design_file_box = st.container()   # guardar / cargar diseño (también al final)
     history_box = st.container()       # historial de diseños en el navegador (también al final)
     st.divider()
+    st.page_link("pages/comparar.py", label="Comparar dos diseños", icon=":material/compare_arrows:")
     st.page_link("pages/metodologia.py", label="Metodología y tablas de referencia", icon=":material/menu_book:")
     st.caption(f"Versión {__version__}")
 
@@ -177,9 +178,10 @@ with style.hero(
     specs=[("Método", "ACI 211.1"), ("Ensayos", "INV-E-222 / 223"), ("Unidad", "1 m³ de concreto"),
            ("Salida", "Informe PDF · CSV")],
 ):
-    col_example, col_clear, col_method, _ = st.columns([1.3, 1.1, 1.1, 1.9])
+    col_example, col_clear, col_compare, col_method, _ = st.columns([1.3, 1.1, 1.1, 1.1, 0.8])
     col_example.button("Cargar datos de ejemplo", on_click=load_example, type="primary", width="stretch")
     col_clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
+    col_compare.page_link("pages/comparar.py", label="Comparar →", width="stretch")
     col_method.page_link("pages/metodologia.py", label="Metodología →", width="stretch")
 
 mobile_summary = st.container(key="mobile-summary")   # resumen compacto, solo visible en móvil
@@ -576,6 +578,7 @@ with tab_design:
 
 design_ok = bool(tmn_mm) and water_ok and water_cement_ratio is not None
 result, design_error = None, None
+st.session_state["current_design"] = None   # diseño A de la página Comparar
 
 if materials_ok and design_ok:
     try:
@@ -597,6 +600,7 @@ if materials_ok and design_ok:
             admixtures=admixture_inputs,
         )
         result = design_mix(design_inputs)
+        st.session_state["current_design"] = design_inputs
     except MixDesignError as error:
         design_error = str(error)
 
