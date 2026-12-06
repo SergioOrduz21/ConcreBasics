@@ -113,6 +113,20 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
 }}
 .st-key-hero [data-testid="stBaseButton-secondary"]:hover {{ border-color: #fff; color: #fff; }}
 
+/* Enlaces de página (st.page_link) dentro de la cabecera: botón fantasma */
+.st-key-hero [data-testid="stPageLink"] a {{
+  border: 1px solid #6b6b6b; border-radius: 0; padding: 0.55rem 1.25rem; justify-content: center;
+  min-height: 42px; box-sizing: border-box; margin-top: 4px;
+  background: transparent; text-decoration: none !important;
+}}
+.st-key-hero [data-testid="stPageLink"] a:hover {{ border-color: #fff; background: transparent; }}
+.st-key-hero [data-testid="stPageLink"] a p, .st-key-hero [data-testid="stPageLink"] a span {{ color: #fff !important; }}
+
+/* Fórmulas y listas de la página de metodología */
+.cb-formula {{ font-family: var(--mono); font-size: 0.9rem; color: var(--graphite); background: #fff;
+  border: 1px solid var(--mist); border-left: 2px solid var(--ember); padding: 0.55rem 0.9rem; margin: 0.35rem 0 0.9rem 0;
+  white-space: pre-wrap; line-height: 1.7; }}
+
 /* ---------- Botones generales: rectangulares, sin sombra ---------- */
 [data-testid^="stBaseButton"] {{ border-radius: 0 !important; box-shadow: none !important;
   padding: 0.55rem 1.25rem; font-weight: 500; }}
@@ -272,7 +286,7 @@ def _fmt(value, decimals):
 
 
 @contextmanager
-def hero(title, subtitle, version, repo_url, specs):
+def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
     """Cabecera negra a todo lo ancho. Lo que se ponga dentro del ``with`` (botones) queda en la franja negra."""
     specs_html = "".join(f"<div>{escape(k)}<b>{escape(v)}</b></div>" for k, v in specs)
     with st.container(key="hero"):
@@ -284,7 +298,7 @@ def hero(title, subtitle, version, repo_url, specs):
             <a href="{escape(repo_url)}" target="_blank">Código fuente ↗</a>
           </div>
         </div>
-        <div class="cb-eyebrow">Diseño de mezclas · Concreto de peso normal</div>
+        <div class="cb-eyebrow">{escape(eyebrow)}</div>
         <h1 class="cb-hero-title">{escape(title)}</h1>
         <p class="cb-hero-sub">{escape(subtitle)}</p>
         """)
@@ -415,3 +429,8 @@ def mini_summary(items):
     """Resumen compacto en la página (se muestra solo en móvil): [(etiqueta, valor)]."""
     cells = "".join(f"<div><span>{escape(k)}</span><b>{escape(v)}</b></div>" for k, v in items)
     st.html(f'<div class="cb-mini">{cells}</div>')
+
+
+def formula(*lines):
+    """Fórmulas monoespaciadas con filo naranja, una por línea."""
+    st.html('<div class="cb-formula">' + "<br>".join(escape(line) for line in lines) + "</div>")
