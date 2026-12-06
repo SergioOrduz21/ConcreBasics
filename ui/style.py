@@ -195,7 +195,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
   .cb-hero-title {{ font-size: 2.8rem; }}
 }}
 @media (max-width: 480px) {{
-  .cb-nav-links span {{ display: none; }}  /* en móvil solo queda "Código fuente" */
+  .cb-nav-links span:first-child {{ display: none; }}  /* en móvil solo queda la versión */
 }}
 
 /* ---------- Barra lateral ---------- */
@@ -286,7 +286,7 @@ def _fmt(value, decimals):
 
 
 @contextmanager
-def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
+def hero(title, subtitle, version, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
     """Cabecera negra a todo lo ancho. Lo que se ponga dentro del ``with`` (botones) queda en la franja negra."""
     specs_html = "".join(f"<div>{escape(k)}<b>{escape(v)}</b></div>" for k, v in specs)
     with st.container(key="hero"):
@@ -295,7 +295,6 @@ def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas 
           <div class="cb-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>
           <div class="cb-nav-links">
             <span>Método ACI 211.1</span><span>v{escape(version)}</span>
-            <a href="{escape(repo_url)}" target="_blank">Código fuente ↗</a>
           </div>
         </div>
         <div class="cb-eyebrow">{escape(eyebrow)}</div>
@@ -380,11 +379,10 @@ PRIVACY_NOTE = (
 PRIVACY_URL = "https://streamlit.io/privacy"
 
 
-def footer(version, repo_url):
+def footer(version):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
-        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba · '
-        f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span>'
+        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba</span>'
         f'<span class="cb-privacy">{escape(PRIVACY_NOTE)} '
         f'<a href="{PRIVACY_URL}" target="_blank">Política de privacidad de Streamlit</a></span></div>'
     )
