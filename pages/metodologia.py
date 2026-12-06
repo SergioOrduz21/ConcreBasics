@@ -17,54 +17,57 @@ from core.tables import (
     water_cement_ratio_table,
 )
 from ui import state as form_state, style
+from ui.i18n import init_language, language_selector, t, tf
 
-st.set_page_config(page_title="Metodología · ConcreBasics", page_icon="🏗️", layout="wide")
+init_language()
+st.set_page_config(page_title=t("Metodología · ConcreBasics"), page_icon="🏗️", layout="wide")
 style.apply_style()
 style.reset_sections()
 form_state.keep_form_state()   # no perder lo capturado en la calculadora
 
 with st.sidebar:
-    style.sidebar_brand("Diseño de mezclas de concreto de peso normal por el método ACI 211.1.")
-    st.page_link("app.py", label="Volver a la calculadora", icon=":material/arrow_back:")
+    style.sidebar_brand(t("Diseño de mezclas de concreto de peso normal por el método ACI 211.1."))
+    language_selector()
+    st.page_link("app.py", label=t("Volver a la calculadora"), icon=":material/arrow_back:")
     st.divider()
-    st.markdown("**En esta página**")
-    st.markdown("01 · Alcance  \n02 · Procedimiento  \n03 · Tablas de referencia  \n"
-                "04 · Supuestos y limitaciones  \n05 · Aviso  \n06 · Referencias")
-    st.caption(f"Versión {__version__}")
+    st.markdown(t("**En esta página**"))
+    st.markdown(t("01 · Alcance  \n02 · Procedimiento  \n03 · Tablas de referencia  \n"
+                "04 · Supuestos y limitaciones  \n05 · Aviso  \n06 · Referencias"))
+    st.caption(t("Versión {version}", version=__version__))
 
 with style.hero(
-    "Metodología",
-    "Cómo calcula ConcreBasics la dosificación: el método, cada paso con su fórmula, las tablas que usa "
-    "y los límites de lo que puede decir un cálculo de escritorio.",
+    t("Metodología"),
+    t("Cómo calcula ConcreBasics la dosificación: el método, cada paso con su fórmula, las tablas que usa "
+    "y los límites de lo que puede decir un cálculo de escritorio."),
     __version__,
-    specs=[("Método", "ACI 211.1"), ("Concreto", "Peso normal"), ("Base de cálculo", "1 m³, volumen absoluto"),
-           ("Ensayos", "INV-E-213 / 217 / 222 / 223")],
-    eyebrow="Metodología · Tablas de referencia",
+    specs=[(t("Método"), "ACI 211.1"), (t("Concreto"), t("Peso normal")), (t("Base de cálculo"), t("1 m³, volumen absoluto")),
+           (t("Ensayos"), t("INV-E-213 / 217 / 222 / 223"))],
+    eyebrow=t("Metodología · Tablas de referencia"),
 ):
     col_back, _ = st.columns([1.3, 4.5])
-    col_back.page_link("app.py", label="← Volver a la calculadora", width="stretch")
+    col_back.page_link("app.py", label=t("← Volver a la calculadora"), width="stretch")
 
 # ---------- 01 ALCANCE ----------
 
-with style.section(1, "Alcance", "Qué tipo de mezcla diseña la app y con qué datos."):
+with style.section(1, t("Alcance"), t("Qué tipo de mezcla diseña la app y con qué datos.")):
     st.markdown(
-        "ConcreBasics aplica el **método de volumen absoluto del ACI 211.1** (*Standard Practice for Selecting "
+        t("ConcreBasics aplica el **método de volumen absoluto del ACI 211.1** (*Standard Practice for Selecting "
         "Proportions for Normal, Heavyweight, and Mass Concrete*, del comité 211 del American Concrete Institute) "
         "para **concreto de peso normal** sin adiciones minerales ni aditivos que modifiquen el agua de mezcla.\n\n"
-        "Los datos de entrada son los ensayos habituales de laboratorio de los agregados:"
+        "Los datos de entrada son los ensayos habituales de laboratorio de los agregados:")
     )
     st.markdown(
-        "- **Granulometría** de grava y arena (INV-E-213 / ASTM C136), de la que se obtienen el TMN y el "
+        t("- **Granulometría** de grava y arena (INV-E-213 / ASTM C136), de la que se obtienen el TMN y el "
         "módulo de finura.\n"
         "- **Masa unitaria compacta** de la grava (INV-E-217 / ASTM C29).\n"
         "- **Densidad y absorción** de la arena (INV-E-222 / ASTM C128) y de la grava (INV-E-223 / ASTM C127), "
         "con los pesos seco, húmedo y saturado superficialmente seco (SSS).\n"
-        "- **Densidad del cemento**, el **asentamiento** requerido y la **resistencia especificada f'c** a 28 días."
+        "- **Densidad del cemento**, el **asentamiento** requerido y la **resistencia especificada f'c** a 28 días.")
     )
 
 # ---------- 02 PROCEDIMIENTO ----------
 
-with style.section(2, "Procedimiento paso a paso", "Las mismas operaciones que hace el código en core/, en orden."):
+with style.section(2, t("Procedimiento paso a paso"), t("Las mismas operaciones que hace el código en core/, en orden.")):
     steps = [
         ("Asentamiento", "Se elige según el tipo de estructura (tabla 1). Se convierte a pulgadas para entrar "
          "a la tabla de agua.", "asentamiento (in) = asentamiento (cm) / 2.54"),
@@ -93,44 +96,44 @@ with style.section(2, "Procedimiento paso a paso", "Las mismas operaciones que h
          "proporción = 1 : W arena húmeda / cemento : W grava húmeda / cemento"),
     ]
     for number, (title, text, expression) in enumerate(steps, start=1):
-        st.markdown(f"**{number}. {title}.** {text}")
+        st.markdown(f"**{number}. {t(title)}.** {t(text)}")
         if expression:
-            style.formula(*([expression] if isinstance(expression, str) else expression))
+            style.formula(*(t(line) for line in ([expression] if isinstance(expression, str) else expression)))
 
 # ---------- 03 TABLAS ----------
 
-with style.section(3, "Tablas de referencia",
-                   "Las tablas que usa el cálculo. Agua, aire y a/c son adaptaciones en unidades métricas; b/b0 es la oficial."):
-    st.subheader("Tabla 1 · Asentamientos recomendados")
-    st.table(presentation.settlement_table_view(SETTLEMENT_TABLE))
+with style.section(3, t("Tablas de referencia"),
+                   t("Las tablas que usa el cálculo. Agua, aire y a/c son adaptaciones en unidades métricas; b/b0 es la oficial.")):
+    st.subheader(t("Tabla 1 · Asentamientos recomendados"))
+    st.table(tf(presentation.settlement_table_view(SETTLEMENT_TABLE)))
 
-    st.subheader("Tabla 2 · TMN recomendado según el tipo de construcción (mm)")
-    st.table(presentation.tmn_construction_table_view(TMN_CONSTRUCTION_TYPE_TABLE))
+    st.subheader(t("Tabla 2 · TMN recomendado según el tipo de construcción (mm)"))
+    st.table(tf(presentation.tmn_construction_table_view(TMN_CONSTRUCTION_TYPE_TABLE)))
 
-    st.subheader("Tabla 3 · Contenido aproximado de aire")
-    st.dataframe(presentation.air_content_table_view(AIR_CONTENT_TABLE), width="stretch", hide_index=True)
+    st.subheader(t("Tabla 3 · Contenido aproximado de aire"))
+    st.dataframe(tf(presentation.air_content_table_view(AIR_CONTENT_TABLE)), width="stretch", hide_index=True)
 
     col_no_air, col_air = st.columns(2)
     with col_no_air:
-        st.subheader("Tabla 4 · Agua (kg/m³), sin aire incluido")
-        st.dataframe(presentation.water_table_view(WATER_NO_AIR_TABLE, False), width="stretch", hide_index=True)
+        st.subheader(t("Tabla 4 · Agua (kg/m³), sin aire incluido"))
+        st.dataframe(tf(presentation.water_table_view(WATER_NO_AIR_TABLE, False)), width="stretch", hide_index=True)
     with col_air:
-        st.subheader("Tabla 5 · Agua (kg/m³), con aire incluido")
-        st.dataframe(presentation.water_table_view(WATER_WITH_AIR_TABLE, True), width="stretch", hide_index=True)
+        st.subheader(t("Tabla 5 · Agua (kg/m³), con aire incluido"))
+        st.dataframe(tf(presentation.water_table_view(WATER_WITH_AIR_TABLE, True)), width="stretch", hide_index=True)
 
-    st.subheader("Tabla 6 · Relación agua/cemento por resistencia a 28 días")
-    unit = st.radio("Unidades", ["kg/cm²", "MPa", "PSI"], horizontal=True, key="method_strength_unit")
-    st.dataframe(water_cement_ratio_table(unit), width="stretch", hide_index=True)
+    st.subheader(t("Tabla 6 · Relación agua/cemento por resistencia a 28 días"))
+    unit = st.radio(t("Unidades"), ["kg/cm²", "MPa", "PSI"], horizontal=True, key="method_strength_unit")
+    st.dataframe(tf(water_cement_ratio_table(unit)), width="stretch", hide_index=True)
 
-    st.subheader("Tabla 7 · Relación b/b0 según TMN y módulo de finura de la arena")
-    st.caption("Valores oficiales de la tabla 6.3.6 del ACI 211.1 (MF 2.4 a 3.0), extendidos linealmente a 2.0–3.1.")
-    st.table(COARSE_AGGREGATE_FACTOR_TABLE)
+    st.subheader(t("Tabla 7 · Relación b/b0 según TMN y módulo de finura de la arena"))
+    st.caption(t("Valores oficiales de la tabla 6.3.6 del ACI 211.1 (MF 2.4 a 3.0), extendidos linealmente a 2.0–3.1."))
+    st.table(tf(COARSE_AGGREGATE_FACTOR_TABLE))
 
 # ---------- 04 SUPUESTOS ----------
 
-with style.section(4, "Supuestos y limitaciones", "Lo que la app no verifica y conviene revisar aparte."):
+with style.section(4, t("Supuestos y limitaciones"), t("Lo que la app no verifica y conviene revisar aparte.")):
     st.markdown(
-        "- **Interpolación lineal** entre los valores de las tablas. Fuera del rango de una tabla la app no "
+        t("- **Interpolación lineal** entre los valores de las tablas. Fuera del rango de una tabla la app no "
         "extrapola: avisa y pide revisar el dato.\n"
         "- La relación a/c sale **solo por resistencia**. No se comprueban los límites máximos de a/c ni los "
         "mínimos de cemento por **durabilidad** (exposición a sulfatos, cloruros, congelamiento), que pueden "
@@ -142,32 +145,32 @@ with style.section(4, "Supuestos y limitaciones", "Lo que la app no verifica y c
         "- Las densidades son las **aparentes** reportadas por los ensayos. Se supone que la humedad medida es "
         "representativa del acopio al momento de mezclar.\n"
         "- La proporción para obra es **en peso**. Para dosificar por volumen (baldes, carretillas) hace falta la "
-        "masa unitaria suelta de cada agregado."
+        "masa unitaria suelta de cada agregado.")
     )
 
 # ---------- 05 AVISO ----------
 
-with style.section(5, "Aviso", "Responsabilidad sobre el uso de los resultados."):
+with style.section(5, t("Aviso"), t("Responsabilidad sobre el uso de los resultados.")):
     style.readout(
-        "Guía de diseño, no reemplaza ensayos",
+        t("Guía de diseño, no reemplaza ensayos"),
         "ACI 211.1",
-        note=("Los resultados son un punto de partida calculado con tablas. Toda dosificación debe verificarse "
+        note=(t("Los resultados son un punto de partida calculado con tablas. Toda dosificación debe verificarse "
               "con mezclas de prueba en laboratorio (asentamiento, contenido de aire, peso unitario y resistencia "
               "a compresión) y ajustarse antes de usarse en obra, bajo la responsabilidad de un profesional "
-              "competente."),
+              "competente.")),
         accent=True,
     )
 
 # ---------- 06 REFERENCIAS ----------
 
-with style.section(6, "Referencias"):
+with style.section(6, t("Referencias")):
     st.markdown(
-        "- ACI Committee 211. *ACI 211.1-91 (Reapproved 2009): Standard Practice for Selecting Proportions for "
+        t("- ACI Committee 211. *ACI 211.1-91 (Reapproved 2009): Standard Practice for Selecting Proportions for "
         "Normal, Heavyweight, and Mass Concrete*. American Concrete Institute.\n"
         "- INVÍAS. *Normas de ensayo de materiales para carreteras*: INV-E-213 (granulometría), INV-E-217 "
         "(masa unitaria), INV-E-222 (densidad y absorción del agregado fino), INV-E-223 (densidad y absorción del "
         "agregado grueso).\n"
-        "- ASTM C136, C29, C128 y C127, equivalentes internacionales de los ensayos anteriores."
+        "- ASTM C136, C29, C128 y C127, equivalentes internacionales de los ensayos anteriores.")
     )
 
 style.footer(__version__)

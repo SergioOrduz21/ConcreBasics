@@ -11,8 +11,9 @@ AXIS_COLOR = "#202020"
 MUTED_COLOR = "#828282"
 
 
-def gradation_curve(percentages_table):
+def gradation_curve(percentages_table, lang="es"):
     """Curva granulométrica en escala semilogarítmica."""
+    from .i18n import translate
     data = curve_data(percentages_table)
     # Figure directa (sin pyplot): no queda en el estado global de matplotlib, así que
     # no se acumulan figuras en memoria en un servidor con muchas sesiones.
@@ -30,8 +31,8 @@ def gradation_curve(percentages_table):
     ax.set_xticklabels(data["Tamiz"], rotation=90)
     ax.minorticks_off()
     ax.set_ylim(-2, 102)
-    ax.set_xlabel("Denominación tamiz", color=MUTED_COLOR, fontsize=9)
-    ax.set_ylabel("% que pasa", color=MUTED_COLOR, fontsize=9)
+    ax.set_xlabel(translate("Denominación tamiz", lang), color=MUTED_COLOR, fontsize=9)
+    ax.set_ylabel(translate("% que pasa", lang), color=MUTED_COLOR, fontsize=9)
 
     ax.grid(True, which="both", color=GRID_COLOR, linewidth=0.7)
     ax.set_axisbelow(True)
@@ -46,8 +47,12 @@ def gradation_curve(percentages_table):
     return fig
 
 
-def strength_gain_chart(results, fc, unit="MPa", max_age=None):
+def strength_gain_chart(results, fc, unit="MPa", max_age=None, lang="es"):
     """Curva esperada de ganancia de resistencia, f'c y las roturas medidas (en la unidad dada)."""
+    from .i18n import translate
+
+    def t(text):
+        return translate(text, lang)
     from .cylinders import DESIGN_AGE_DAYS, expected_ratio, from_mpa
 
     ages = [r.age_days for r in results]
@@ -58,16 +63,16 @@ def strength_gain_chart(results, fc, unit="MPa", max_age=None):
     ax = fig.subplots()
     fig.patch.set_facecolor("white")
     ax.plot(xs, [fc * expected_ratio(x) for x in xs], color=MUTED_COLOR, linewidth=1.1, linestyle="--",
-            label="Ganancia esperada (ACI 209)")
+            label=t("Ganancia esperada (ACI 209)"))
     ax.axhline(fc, color=AXIS_COLOR, linewidth=0.9, label=f"f'c = {fc:g} {unit}")
     if results:
         ax.plot(ages, [from_mpa(r.strength_mpa, unit) for r in results], linestyle="none",
                 marker="o", markersize=6, markerfacecolor="white", markeredgecolor=LINE_COLOR,
-                markeredgewidth=1.5, label="Roturas")
+                markeredgewidth=1.5, label=t("Roturas"))
     ax.set_xlim(0, top)
     ax.set_ylim(0, None)
-    ax.set_xlabel("Edad (días)", color=MUTED_COLOR, fontsize=9)
-    ax.set_ylabel(f"Resistencia ({unit})", color=MUTED_COLOR, fontsize=9)
+    ax.set_xlabel(t("Edad (días)"), color=MUTED_COLOR, fontsize=9)
+    ax.set_ylabel(t("Resistencia ({unit})").format(unit=unit), color=MUTED_COLOR, fontsize=9)
     ax.grid(True, color=GRID_COLOR, linewidth=0.7)
     ax.set_axisbelow(True)
     for side in ("top", "right"):

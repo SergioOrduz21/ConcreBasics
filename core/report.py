@@ -12,13 +12,22 @@ así que no hay que distribuir archivos de fuentes.
 
 import io
 import os
+from contextvars import ContextVar
 from datetime import date as _date
 
 import matplotlib
 from fpdf import FPDF
 
 from . import __version__
+from .i18n import translate
 from .plots import gradation_curve
+
+# Idioma del informe que se está armando (ContextVar: cada sesión/hilo tiene el suyo)
+_LANG = ContextVar("report_lang", default="es")
+
+
+def _t(text):
+    return translate(text, _LANG.get())
 
 # Paleta de la app (ui/style.py)
 INK = (17, 17, 17)
@@ -96,15 +105,15 @@ class _Report(FPDF):
         self.set_xy(self.l_margin, 28)
         self.set_font("Mono", size=7.5)
         self.set_text_color(*EMBER)
-        self.cell(0, 4, "INFORME DE DISEÑO DE MEZCLA · CONCRETO DE PESO NORMAL")
+        self.cell(0, 4, _t("INFORME DE DISEÑO DE MEZCLA · CONCRETO DE PESO NORMAL"))
         self.set_xy(self.l_margin, 34)
         self.set_font("Sans", "", 20)
         self.set_text_color(*WHITE)
-        self.cell(0, 9, self.project or "Diseño de mezcla de concreto")
+        self.cell(0, 9, self.project or _t("Diseño de mezcla de concreto"))
         self.set_xy(self.l_margin, 47)
         self.set_font("Mono", size=7.5)
         self.set_text_color(143, 143, 143)
-        specs = [("Método", "ACI 211.1"), ("Unidad", "1 m³ de concreto"), ("Fecha", self.report_date)]
+        specs = [(_t("Método"), "ACI 211.1"), (_t("Unidad"), _t("1 m³ de concreto")), (_t("Fecha"), self.report_date)]
         x = self.l_margin
         for label, value in specs:
             self.set_xy(x, 47)
@@ -125,7 +134,7 @@ class _Report(FPDF):
         self.set_y(-12)
         self.set_font("Sans", size=6.5)
         self.set_text_color(*SLATE)
-        self.multi_cell(150, 3.2, DISCLAIMER)
+        self.multi_cell(150, 3.2, _t(DISCLAIMER))
         self.set_xy(self.l_margin, -12)
         self.set_font("Mono", size=7)
         self.cell(0, 4, f"{self.page_no()} / {{nb}}", align="R")
@@ -280,7 +289,7 @@ class _Report(FPDF):
 
 
 def build_report(inputs, result, gravel_gradation=None, sand_gradation=None, field=None,
-                 project_name="", report_date=None) -> bytes:
+                 project_name="", report_date=None, lang="es") -> bytes:
     """Arma el informe PDF completo.
 
     inputs:            ``MixDesignInputs`` usados en el diseño.
@@ -288,114 +297,124 @@ def build_report(inputs, result, gravel_gradation=None, sand_gradation=None, fie
     gravel_gradation:  tabla de porcentajes de la grava (opcional, para la curva).
     sand_gradation:    tabla de porcentajes de la arena (opcional, para la curva).
     field:             ``FieldBatch`` de ``core.field`` (opcional, sección para obra).
+    lang:              idioma del informe, "es" (por defecto) o "en".
     """
+    token = _LANG.set(lang)
+    try:
+        return _build_report(inputs, result, gravel_gradation, sand_gradation, field, project_name, report_date)
+    finally:
+        _LANG.reset(token)
+
+
+def _build_report(inputs, result, gravel_gradation, sand_gradation, field, project_name, report_date):
     i, r, c = inputs, result, result.correction
     report_date = report_date or _date.today().strftime("%d/%m/%Y")
-    pdf = _Report("Informe de diseño de mezcla", project_name.strip(), report_date)
+    pdf = _Report(_t("Informe de diseño de mezcla"), project_name.strip(), report_date)
     pdf.add_page()
 
     # 01 · Datos de entrada
-    pdf.section("Datos de entrada", "Propiedades de laboratorio de los materiales y parámetros de diseño.")
+    pdf.section(_t("Datos de entrada"), _t("Propiedades de laboratorio de los materiales y parámetros de diseño."))
     pdf.two_sheets(
-        ("Agregado grueso", [
-            ("Seco / húmedo / SSS", f"{i.gravel_sample.dry_weight:g} / {i.gravel_sample.wet_weight:g} / "
+        (_t("Agregado grueso"), [
+            (_t("Seco / húmedo / SSS"), f"{i.gravel_sample.dry_weight:g} / {i.gravel_sample.wet_weight:g} / "
                                          f"{i.gravel_sample.sss_weight:g} g"),
-            ("Masa unitaria compacta (MUC)", _fmt(i.gravel_muc, 0, "kg/m³")),
-            ("Densidad aparente (dg)", _fmt(i.gravel_dg, 0, "kg/m³")),
-            ("TMN", _fmt(i.tmn_mm, 1, "mm")),
+            (_t("Masa unitaria compacta (MUC)"), _fmt(i.gravel_muc, 0, "kg/m³")),
+            (_t("Densidad aparente (dg)"), _fmt(i.gravel_dg, 0, "kg/m³")),
+            (_t("TMN"), _fmt(i.tmn_mm, 1, "mm")),
         ], "M-01"),
-        ("Agregado fino y cemento", [
-            ("Seco / húmedo / SSS", f"{i.sand_sample.dry_weight:g} / {i.sand_sample.wet_weight:g} / "
+        (_t("Agregado fino y cemento"), [
+            (_t("Seco / húmedo / SSS"), f"{i.sand_sample.dry_weight:g} / {i.sand_sample.wet_weight:g} / "
                                          f"{i.sand_sample.sss_weight:g} g"),
-            ("Módulo de finura (MF)", _fmt(i.sand_mf, 2)),
-            ("Densidad aparente (df)", _fmt(i.sand_df, 0, "kg/m³")),
-            ("Densidad del cemento", _fmt(i.cement_density, 0, "kg/m³")),
+            (_t("Módulo de finura (MF)"), _fmt(i.sand_mf, 2)),
+            (_t("Densidad aparente (df)"), _fmt(i.sand_df, 0, "kg/m³")),
+            (_t("Densidad del cemento"), _fmt(i.cement_density, 0, "kg/m³")),
         ], "M-02"),
     )
-    pdf.sheet("Parámetros de diseño", [
-        ("Asentamiento", f"{i.slump_cm:g} cm"),
-        ("Aire incluido", f"Sí · exposición {i.exposure_level.lower()}" if i.has_added_air else "No (aire atrapado)"),
-        ("Resistencia especificada f'c", f"{i.strength:g} {i.strength_unit}"),
-        ("Agua de mezcla", "Manual" if i.water_content is not None else "Interpolada de la tabla ACI"),
+    pdf.sheet(_t("Parámetros de diseño"), [
+        (_t("Asentamiento"), f"{i.slump_cm:g} cm"),
+        (_t("Aire incluido"), _t("Sí · exposición {level}").format(level=_t(i.exposure_level).lower()) if i.has_added_air else _t("No (aire atrapado)")),
+        (_t("Resistencia especificada f'c"), f"{i.strength:g} {i.strength_unit}"),
+        (_t("Agua de mezcla"), _t("Manual") if i.water_content is not None else _t("Interpolada de la tabla ACI")),
     ], "D-01")
     pdf.ln(5)
 
     # 02 · Granulometría
     if gravel_gradation is not None or sand_gradation is not None:
-        pdf.section("Granulometría", "Curvas granulométricas de los agregados (% que pasa).", min_space=75)
-        pdf.figures([(title, gradation_curve(table))
-                     for title, table in (("Agregado grueso", gravel_gradation), ("Agregado fino", sand_gradation))
+        pdf.section(_t("Granulometría"), _t("Curvas granulométricas de los agregados (% que pasa)."), min_space=75)
+        pdf.figures([(title, gradation_curve(table, lang=_LANG.get()))
+                     for title, table in ((_t("Agregado grueso"), gravel_gradation), (_t("Agregado fino"), sand_gradation))
                      if table is not None])
 
     # 03 · Pasos del diseño
-    pdf.section("Pasos del diseño ACI 211.1", "Valores obtenidos en cada paso para 1 m³ de concreto.")
+    pdf.section(_t("Pasos del diseño ACI 211.1"), _t("Valores obtenidos en cada paso para 1 m³ de concreto."))
     pdf.two_sheets(
-        ("Aire, agua y cemento", [
-            ("Contenido de aire", _fmt(r.air_percentage, 2, "%")),
-            ("Agua de mezcla", _fmt(r.water_content, 1, "kg/m³")),
-            ("Relación agua/cemento", _fmt(r.water_cement_ratio, 3)),
-            ("Cemento", _fmt(r.cement_weight, 1, "kg/m³")),
-            ("Volumen de cemento", _fmt(r.cement_vol, 4, "m³")),
+        (_t("Aire, agua y cemento"), [
+            (_t("Contenido de aire"), _fmt(r.air_percentage, 2, "%")),
+            (_t("Agua de mezcla"), _fmt(r.water_content, 1, "kg/m³")),
+            (_t("Relación agua/cemento"), _fmt(r.water_cement_ratio, 3)),
+            (_t("Cemento"), _fmt(r.cement_weight, 1, "kg/m³")),
+            (_t("Volumen de cemento"), _fmt(r.cement_vol, 4, "m³")),
         ], "C-01"),
-        ("Agregados", [
-            ("Relación b/b0 (tabla)", _fmt(r.coarse_factor, 3)),
-            ("b0 = MUC / dg", _fmt(r.b0, 4)),
-            ("Grava: volumen / peso", f"{r.gravel_vol:.4f} m³ · {r.gravel_weight:,.0f} kg"),
-            ("Arena: volumen / peso", f"{r.sand_vol:.4f} m³ · {r.sand_weight:,.0f} kg"),
-            ("Volumen de agua / aire", f"{r.water_vol:.4f} / {r.air_vol:.4f} m³"),
+        (_t("Agregados"), [
+            (_t("Relación b/b0 (tabla)"), _fmt(r.coarse_factor, 3)),
+            (_t("b0 = MUC / dg"), _fmt(r.b0, 4)),
+            (_t("Grava: volumen / peso"), f"{r.gravel_vol:.4f} m³ · {r.gravel_weight:,.0f} kg"),
+            (_t("Arena: volumen / peso"), f"{r.sand_vol:.4f} m³ · {r.sand_weight:,.0f} kg"),
+            (_t("Volumen de agua / aire"), f"{r.water_vol:.4f} / {r.air_vol:.4f} m³"),
         ], "G-01"),
     )
 
     # 04 · Corrección por humedad
-    pdf.section("Corrección por humedad", "Ajuste de pesos y agua por la humedad y absorción de los agregados.")
+    pdf.section(_t("Corrección por humedad"), _t("Ajuste de pesos y agua por la humedad y absorción de los agregados."))
     pdf.two_sheets(
-        ("Agregado grueso", [
-            ("Humedad / absorción", f"{c.gravel.moisture * 100:.2f} % / {c.gravel.absorption * 100:.2f} %"),
-            ("Peso húmedo de diseño", _fmt(c.gravel.wet_weight_mix, 2, "kg/m³")),
-            ("Corrección de agua", f"{c.gravel.water_correction:+.2f} kg/m³"),
+        (_t("Agregado grueso"), [
+            (_t("Humedad / absorción"), f"{c.gravel.moisture * 100:.2f} % / {c.gravel.absorption * 100:.2f} %"),
+            (_t("Peso húmedo de diseño"), _fmt(c.gravel.wet_weight_mix, 2, "kg/m³")),
+            (_t("Corrección de agua"), f"{c.gravel.water_correction:+.2f} kg/m³"),
         ], "H-01"),
-        ("Agregado fino", [
-            ("Humedad / absorción", f"{c.sand.moisture * 100:.2f} % / {c.sand.absorption * 100:.2f} %"),
-            ("Peso húmedo de diseño", _fmt(c.sand.wet_weight_mix, 2, "kg/m³")),
-            ("Corrección de agua", f"{c.sand.water_correction:+.2f} kg/m³"),
+        (_t("Agregado fino"), [
+            (_t("Humedad / absorción"), f"{c.sand.moisture * 100:.2f} % / {c.sand.absorption * 100:.2f} %"),
+            (_t("Peso húmedo de diseño"), _fmt(c.sand.wet_weight_mix, 2, "kg/m³")),
+            (_t("Corrección de agua"), f"{c.sand.water_correction:+.2f} kg/m³"),
         ], "H-02"),
     )
     for message in r.warnings:
-        pdf.note(f"Aviso: {message}")
+        pdf.note(_t("Aviso: {message}").format(message=_t(message)))
 
     # 05 · Dosificación final
-    pdf.section("Dosificación final por m³", "Cantidades corregidas que se deben dosificar.", min_space=90)
+    pdf.section(_t("Dosificación final por m³"), _t("Cantidades corregidas que se deben dosificar."), min_space=90)
     pdf.stats([
-        ("Cemento", _fmt(r.cement_weight, 1), "kg/m³"),
-        ("Grava húmeda", _fmt(c.gravel.wet_weight_mix, 1), "kg/m³"),
-        ("Arena húmeda", _fmt(c.sand.wet_weight_mix, 1), "kg/m³"),
-        ("Agua corregida", _fmt(c.corrected_water, 1), "kg/m³"),
+        (_t("Cemento"), _fmt(r.cement_weight, 1), "kg/m³"),
+        (_t("Grava húmeda"), _fmt(c.gravel.wet_weight_mix, 1), "kg/m³"),
+        (_t("Arena húmeda"), _fmt(c.sand.wet_weight_mix, 1), "kg/m³"),
+        (_t("Agua corregida"), _fmt(c.corrected_water, 1), "kg/m³"),
     ])
     columns = list(r.summary.columns)
-    rows = [[row[0]] + [f"{v:.4f}" if "Volumen" in col else f"{v:,.2f}" for col, v in zip(columns[1:], row[1:])]
+    rows = [[_t(row[0])] + [f"{v:.4f}" if "Volumen" in col else f"{v:,.2f}" for col, v in zip(columns[1:], row[1:])]
             for row in r.summary.itertuples(index=False)]
     total = pdf.w - pdf.l_margin - pdf.r_margin
-    headers = [col.replace(" (kg/m³)", "").replace(" (m³/m³)", "") for col in columns]
+    headers = [_t(col.replace(" (kg/m³)", "").replace(" (m³/m³)", "")) for col in columns]
     pdf.table(headers, rows, widths=[total * 0.24] + [total * 0.19] * (len(columns) - 1))
-    pdf.note("Pesos en kg por m³ de concreto; volúmenes en m³ por m³.")
+    pdf.note(_t("Pesos en kg por m³ de concreto; volúmenes en m³ por m³."))
 
     # 06 · Para obra
     if field is not None:
         f = field
         total_volume = f.volume_m3 * (1 + f.waste_pct / 100)
-        pdf.section("Cantidades para obra",
-                    f"Para {f.volume_m3:g} m³ con {f.waste_pct:g} % de desperdicio ({total_volume:.2f} m³), "
-                    f"bultos de {f.bag_kg:g} kg.", min_space=80)
+        pdf.section(_t("Cantidades para obra"),
+                    _t("Para {volume} m³ con {waste} % de desperdicio ({total} m³), bultos de {bag} kg.").format(
+                        volume=f"{f.volume_m3:g}", waste=f"{f.waste_pct:g}", total=f"{total_volume:.2f}",
+                        bag=f"{f.bag_kg:g}"), min_space=80)
         pdf.stats([
-            ("Proporción c:a:g", f.proportion_text(), "en peso"),
-            ("Cemento", _fmt(f.cement_bags, 1), f"bultos · {f.cement_kg:,.0f} kg"),
-            ("Arena / grava", f"{f.sand_kg:,.0f} / {f.gravel_kg:,.0f}", "kg"),
-            ("Agua", _fmt(f.water_l, 0), "litros"),
+            (_t("Proporción c:a:g"), f.proportion_text(), _t("en peso")),
+            (_t("Cemento"), _fmt(f.cement_bags, 1), _t("bultos · {kg} kg").format(kg=f"{f.cement_kg:,.0f}")),
+            (_t("Arena / grava"), f"{f.sand_kg:,.0f} / {f.gravel_kg:,.0f}", "kg"),
+            (_t("Agua"), _fmt(f.water_l, 0), _t("litros")),
         ])
-        pdf.sheet(f"Por cada bulto de {f.bag_kg:g} kg de cemento", [
-            ("Arena húmeda", _fmt(f.sand_per_bag_kg, 1, "kg")),
-            ("Grava húmeda", _fmt(f.gravel_per_bag_kg, 1, "kg")),
-            ("Agua", _fmt(f.water_per_bag_l, 1, "litros")),
+        pdf.sheet(_t("Por cada bulto de {bag} kg de cemento").format(bag=f"{f.bag_kg:g}"), [
+            (_t("Arena húmeda"), _fmt(f.sand_per_bag_kg, 1, "kg")),
+            (_t("Grava húmeda"), _fmt(f.gravel_per_bag_kg, 1, "kg")),
+            (_t("Agua"), _fmt(f.water_per_bag_l, 1, _t("litros"))),
         ], "OB-01")
 
     return bytes(pdf.output())

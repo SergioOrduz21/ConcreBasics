@@ -161,3 +161,46 @@ def test_compare_page_variant_and_pinned_design():
     cement = table[table["Parámetro"] == "Cemento"].iloc[0]
     assert cement["Diferencia"].startswith("+")        # B (28 MPa fijado) lleva más cemento que A (21 MPa)
     assert at.session_state["strength"] == 21.0
+
+
+def run_app_in_english():
+    at = AppTest.from_file(APP, default_timeout=TIMEOUT)
+    at.query_params["lang"] = "en"
+    return at.run()
+
+
+def test_app_runs_in_english_with_the_sample_design():
+    from core.i18n_en import EN
+
+    at = run_app_in_english()
+    assert not at.exception
+    assert at.session_state["lang"] == "en"
+    next(b for b in at.button if b.label == "Load sample data").click().run()
+    assert not at.exception
+    texts = [s.value for s in at.subheader] + [b.label for b in at.button] + [n.label for n in at.number_input]
+    untranslated = [text for text in texts if text in EN and EN[text] != text]
+    assert not untranslated, untranslated
+    assert "Corrected final batch" in [s.value for s in at.subheader]
+    assert any(d.proto.label == "Download report (PDF)" for d in at.get("download_button"))
+
+
+def test_switching_language_keeps_the_active_tab_and_the_form():
+    at = run_app()
+    next(b for b in at.button if b.label == "Cargar datos de ejemplo").click().run()
+    next(b for b in at.button if b.label.startswith("Siguiente")).click().run()   # -> Granulometría
+    at.radio(key="lang").set_value("en").run()
+    assert not at.exception
+    assert at.session_state["flow_tab"] == "02 · Gradation"
+    assert at.session_state["strength"] == 28.0
+
+
+def test_other_pages_in_english():
+    at = run_app_in_english()
+    next(b for b in at.button if b.label == "Load sample data").click().run()
+    at.switch_page("pages/metodologia.py").run()
+    assert not at.exception
+    assert "Table 1 · Recommended slumps" in [s.value for s in at.subheader]
+    at.switch_page("pages/comparar.py").run()
+    assert not at.exception
+    assert "Design B" in [s.value for s in at.subheader]
+    assert at.session_state["lang"] == "en"
