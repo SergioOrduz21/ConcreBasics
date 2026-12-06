@@ -186,6 +186,8 @@ with style.hero(
     col_clear.button("Limpiar formulario", on_click=clear_form, width="stretch")
     col_method.page_link("pages/metodologia.py", label="Metodología →", width="stretch")
 
+mobile_summary = st.container(key="mobile-summary")   # resumen compacto, solo visible en móvil
+
 # ---------- PESTAÑAS DEL FLUJO - FLOW TABS ----------
 
 tab_materials, tab_gradation, tab_design, tab_results, tab_cylinders = st.tabs(
@@ -1007,6 +1009,15 @@ with live_summary:
             ("Datos fuera de rango", str(len(range_warnings)) if range_warnings else "ninguno"),
         ],
     )
+
+steps_done = sum([materials_ok, bool(tmn_mm), design_ok, result is not None])
+with mobile_summary:
+    style.mini_summary([
+        ("Pasos listos", f"{steps_done} / 4"),
+        ("Relación a/c", _value(water_cement_ratio, 3)),
+        ("Cemento", _value(result.cement_weight if result else None, 0, "kg/m³")),
+        ("Proporción", field_batch.proportion_text() if field_batch else "—"),
+    ])
 
 # ---------- GUARDAR / CARGAR DISEÑO - SAVE / LOAD (core.persistence) ----------
 
