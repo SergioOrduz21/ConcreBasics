@@ -41,6 +41,18 @@ _CSS = f"""
 /* ---------- Lienzo ---------- */
 .block-container {{ max-width: 1200px; padding-top: 0 !important; padding-bottom: 4rem; }}
 [data-testid="stHeader"] {{ background: transparent; }}
+/* La cabecera de Streamlit queda sobre el hero negro: sus botones (abrir la barra
+   lateral, menú) van en claro para que se vean, con foco visible en naranja */
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button {{ color: #ffffff; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button [data-testid="stIconMaterial"],
+[data-testid="stHeader"] [data-testid="stToolbar"] button svg {{ color: #ffffff; fill: currentColor; }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:hover {{ background: rgba(255, 255, 255, 0.14); }}
+[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:focus-visible,
+[data-testid="stHeader"] [data-testid="stToolbar"] button:focus-visible {{
+  outline: 2px solid var(--ember); outline-offset: 2px; }}
 [data-testid="stMain"] {{ overflow-x: clip; }}
 
 /* Títulos: delgados y con tracking negativo */
@@ -195,7 +207,7 @@ h1, h2, h3, h4 {{ letter-spacing: -0.02em; }}
   .cb-hero-title {{ font-size: 2.8rem; }}
 }}
 @media (max-width: 480px) {{
-  .cb-nav-links span {{ display: none; }}  /* en móvil solo queda "Código fuente" */
+  .cb-nav-links span:first-child {{ display: none; }}  /* en móvil solo queda la versión */
 }}
 
 /* ---------- Barra lateral ---------- */
@@ -286,7 +298,7 @@ def _fmt(value, decimals):
 
 
 @contextmanager
-def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
+def hero(title, subtitle, version, specs, eyebrow="Diseño de mezclas · Concreto de peso normal"):
     """Cabecera negra a todo lo ancho. Lo que se ponga dentro del ``with`` (botones) queda en la franja negra."""
     specs_html = "".join(f"<div>{escape(k)}<b>{escape(v)}</b></div>" for k, v in specs)
     with st.container(key="hero"):
@@ -295,7 +307,6 @@ def hero(title, subtitle, version, repo_url, specs, eyebrow="Diseño de mezclas 
           <div class="cb-brand"><span class="cb-mark"></span><span><b>Concre</b>Basics</span></div>
           <div class="cb-nav-links">
             <span>Método ACI 211.1</span><span>v{escape(version)}</span>
-            <a href="{escape(repo_url)}" target="_blank">Código fuente ↗</a>
           </div>
         </div>
         <div class="cb-eyebrow">{escape(eyebrow)}</div>
@@ -380,11 +391,10 @@ PRIVACY_NOTE = (
 PRIVACY_URL = "https://streamlit.io/privacy"
 
 
-def footer(version, repo_url):
+def footer(version):
     st.html(
         f'<div class="cb-footer"><span class="cb-mono">ConcreBasics v{escape(version)} · ACI 211.1</span>'
-        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba · '
-        f'<a href="{escape(repo_url)}" target="_blank">Código fuente</a></span>'
+        f'<span>Los resultados son una guía de diseño y deben validarse con mezclas de prueba</span>'
         f'<span class="cb-privacy">{escape(PRIVACY_NOTE)} '
         f'<a href="{PRIVACY_URL}" target="_blank">Política de privacidad de Streamlit</a></span></div>'
     )
